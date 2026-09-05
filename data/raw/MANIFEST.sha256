@@ -1,0 +1,13 @@
+# SHA-256 checksums of the frozen raw datasets.
+# Format: sha256sum. Verify with:  cd data/raw && sha256sum -c MANIFEST.sha256
+# Generated: 2026-09-05T13:21:36Z
+
+49a2724bd22c3c528edd9c52abc7f18e0741025aa6007ff4bfe8b2cf4cf5aac5  CM1.arff
+870f523699f25bb78c1b6dab73961be8380cd73f3fd41fefe961c65048876a79  CM1_D2.arff
+8f3795e84e8755f1b21b4820c9f3286e60843d3f0a9751c595e0c47e786a7b52  JM1.arff
+579060380b8d8cb1d9d9414ebf2eb742c9c90faf491ff1182e2c15bb2aaac022  JM1_D2.arff
+fe0ea9ab3977bf3d2411dc72eefed2462ef4bf750a77668bdcf2acbb351c521d  KC1.arff
+5cea7a3e02ff9954a74b3ef29ad895afaacff82a8c9cf63c8b90023d497a4ca8  KC1_D2.arff
+832b27ed0b34faddd8d4b3c23cdc65e5118bd7694f016b449f3d0b70c8575fd5  KC2.arff
+a22470def91454aa442e54104e2856c53725e8c9108bdfaac867504982483f97  PC1.arff
+9d1dd98f7f121206813cc0be4fcbc9fe4502ca42cca882e697bb300109046f21  PC1_D2.arff

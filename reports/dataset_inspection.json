@@ -1,0 +1,2894 @@
+{
+  "generated_at_utc": "2026-09-05T13:23:14Z",
+  "correlation_flag_threshold": 0.95,
+  "near_zero_variance_threshold": 0.01,
+  "datasets": {
+    "CM1": {
+      "name": "CM1",
+      "role": "primary",
+      "source": "klainfo/NASADefectDataset @ 9a25ad6 - OriginalData/MDP/CM1.arff",
+      "url": "https://raw.githubusercontent.com/klainfo/NASADefectDataset/9a25ad697a4f3177ea541392e9ed21005d5f7aa1/OriginalData/MDP/CM1.arff",
+      "lineage": "mdp",
+      "sha256": "49a2724bd22c3c528edd9c52abc7f18e0741025aa6007ff4bfe8b2cf4cf5aac5",
+      "notes": "Only verified source for CM1: OpenML does not host it. The MDP file carries 40 metrics; the 21 shared metrics are selected by name. Has 505 rows, not the 498 frequently cited for the PROMISE variant - a difference between lineages, recorded rather than reconciled.",
+      "citation": "klainfo/NASADefectDataset (GitHub), described by its maintainer as a backup of the NASA defect datasets published by Shepperd et al.",
+      "raw_file": {
+        "n_rows": 505,
+        "n_columns": 41,
+        "columns": [
+          "LOC_BLANK",
+          "BRANCH_COUNT",
+          "CALL_PAIRS",
+          "LOC_CODE_AND_COMMENT",
+          "LOC_COMMENTS",
+          "CONDITION_COUNT",
+          "CYCLOMATIC_COMPLEXITY",
+          "CYCLOMATIC_DENSITY",
+          "DECISION_COUNT",
+          "DECISION_DENSITY",
+          "DESIGN_COMPLEXITY",
+          "DESIGN_DENSITY",
+          "EDGE_COUNT",
+          "ESSENTIAL_COMPLEXITY",
+          "ESSENTIAL_DENSITY",
+          "LOC_EXECUTABLE",
+          "PARAMETER_COUNT",
+          "GLOBAL_DATA_COMPLEXITY",
+          "GLOBAL_DATA_DENSITY",
+          "HALSTEAD_CONTENT",
+          "HALSTEAD_DIFFICULTY",
+          "HALSTEAD_EFFORT",
+          "HALSTEAD_ERROR_EST",
+          "HALSTEAD_LENGTH",
+          "HALSTEAD_LEVEL",
+          "HALSTEAD_PROG_TIME",
+          "HALSTEAD_VOLUME",
+          "MAINTENANCE_SEVERITY",
+          "MODIFIED_CONDITION_COUNT",
+          "MULTIPLE_CONDITION_COUNT",
+          "NODE_COUNT",
+          "NORMALIZED_CYLOMATIC_COMPLEXITY",
+          "NUM_OPERANDS",
+          "NUM_OPERATORS",
+          "NUM_UNIQUE_OPERANDS",
+          "NUM_UNIQUE_OPERATORS",
+          "NUMBER_OF_LINES",
+          "PATHOLOGICAL_COMPLEXITY",
+          "PERCENT_COMMENTS",
+          "LOC_TOTAL",
+          "Defective"
+        ],
+        "target_column": "Defective",
+        "raw_label_counts": {
+          "N": 457,
+          "Y": 48
+        },
+        "label_mapping": {
+          "Y": 1,
+          "N": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 505,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 49,
+        "duplicate_rows_pct": 9.7,
+        "distinct_rows": 456,
+        "label_conflicting_groups": 1,
+        "label_conflicting_rows": 2,
+        "constant_features": [],
+        "near_zero_variance_features": [],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "loc",
+            "b": "n",
+            "spearman_rho": 0.9618
+          },
+          {
+            "a": "loc",
+            "b": "v",
+            "spearman_rho": 0.9628
+          },
+          {
+            "a": "loc",
+            "b": "e",
+            "spearman_rho": 0.9549
+          },
+          {
+            "a": "loc",
+            "b": "b",
+            "spearman_rho": 0.9615
+          },
+          {
+            "a": "loc",
+            "b": "t",
+            "spearman_rho": 0.9549
+          },
+          {
+            "a": "loc",
+            "b": "lOCode",
+            "spearman_rho": 0.9866
+          },
+          {
+            "a": "loc",
+            "b": "total_Op",
+            "spearman_rho": 0.9607
+          },
+          {
+            "a": "loc",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9551
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.999
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9993
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.9909
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9983
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9909
+          },
+          {
+            "a": "n",
+            "b": "lOCode",
+            "spearman_rho": 0.9521
+          },
+          {
+            "a": "n",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9758
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9971
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9936
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9906
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9987
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9906
+          },
+          {
+            "a": "v",
+            "b": "lOCode",
+            "spearman_rho": 0.9531
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9802
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.997
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9925
+          },
+          {
+            "a": "d",
+            "b": "e",
+            "spearman_rho": 0.9683
+          },
+          {
+            "a": "d",
+            "b": "t",
+            "spearman_rho": 0.9683
+          },
+          {
+            "a": "i",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9606
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9898
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 1.0
+          },
+          {
+            "a": "e",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.951
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.9891
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9841
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9898
+          },
+          {
+            "a": "b",
+            "b": "lOCode",
+            "spearman_rho": 0.952
+          },
+          {
+            "a": "b",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.978
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.996
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9913
+          },
+          {
+            "a": "t",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.951
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.9891
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9841
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Op",
+            "spearman_rho": 0.9506
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Op",
+            "spearman_rho": 0.9704
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9748
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9829
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 48,
+        "n_non_defective": 457,
+        "defective_rate": 0.09505,
+        "imbalance_ratio_neg_per_pos": 9.52,
+        "majority_class_accuracy": 0.90495
+      },
+      "integrity_checks": [
+        {
+          "dataset": "CM1",
+          "check": "halstead_length_identity",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "CM1",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "CM1",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "CM1",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "CM1",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "CM1",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "JM1": {
+      "name": "JM1",
+      "role": "primary",
+      "source": "OpenML dataset id 1053 (jm1, version 1), file id 53936",
+      "url": "https://api.openml.org/data/v1/download/53936/jm1.arff",
+      "lineage": "promise",
+      "sha256": "8f3795e84e8755f1b21b4820c9f3286e60843d3f0a9751c595e0c47e786a7b52",
+      "notes": "Largest dataset. Contains missing values ('?') in the raw file.",
+      "citation": "Vanschoren, van Rijn, Bischl & Torgo (2013). OpenML: networked science in machine learning. SIGKDD Explorations 15(2), 49-60.",
+      "raw_file": {
+        "n_rows": 10885,
+        "n_columns": 22,
+        "columns": [
+          "loc",
+          "v(g)",
+          "ev(g)",
+          "iv(g)",
+          "n",
+          "v",
+          "l",
+          "d",
+          "i",
+          "e",
+          "b",
+          "t",
+          "lOCode",
+          "lOComment",
+          "lOBlank",
+          "locCodeAndComment",
+          "uniq_Op",
+          "uniq_Opnd",
+          "total_Op",
+          "total_Opnd",
+          "branchCount",
+          "defects"
+        ],
+        "target_column": "defects",
+        "raw_label_counts": {
+          "false": 8779,
+          "true": 2106
+        },
+        "label_mapping": {
+          "true": 1,
+          "false": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 10885,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 25,
+        "rows_with_missing": 5,
+        "missing_by_feature": {
+          "uniq_Op": 5,
+          "uniq_Opnd": 5,
+          "total_Op": 5,
+          "total_Opnd": 5,
+          "branchCount": 5
+        },
+        "n_infinite": 0,
+        "duplicate_rows": 1973,
+        "duplicate_rows_pct": 18.13,
+        "distinct_rows": 8912,
+        "label_conflicting_groups": 88,
+        "label_conflicting_rows": 889,
+        "constant_features": [],
+        "near_zero_variance_features": [],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9973
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9993
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.9911
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9968
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9911
+          },
+          {
+            "a": "n",
+            "b": "lOCode",
+            "spearman_rho": 0.9713
+          },
+          {
+            "a": "n",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9539
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9981
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9955
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9902
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9975
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9902
+          },
+          {
+            "a": "v",
+            "b": "lOCode",
+            "spearman_rho": 0.9722
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9615
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.997
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9954
+          },
+          {
+            "a": "d",
+            "b": "e",
+            "spearman_rho": 0.9784
+          },
+          {
+            "a": "d",
+            "b": "t",
+            "spearman_rho": 0.9784
+          },
+          {
+            "a": "i",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9579
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9877
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 1.0
+          },
+          {
+            "a": "e",
+            "b": "lOCode",
+            "spearman_rho": 0.9648
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.9919
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9831
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9878
+          },
+          {
+            "a": "b",
+            "b": "lOCode",
+            "spearman_rho": 0.9689
+          },
+          {
+            "a": "b",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9588
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9945
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9929
+          },
+          {
+            "a": "t",
+            "b": "lOCode",
+            "spearman_rho": 0.9648
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.9919
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9831
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Op",
+            "spearman_rho": 0.9699
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9676
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9635
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.988
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 2106,
+        "n_non_defective": 8779,
+        "defective_rate": 0.193477,
+        "imbalance_ratio_neg_per_pos": 4.17,
+        "majority_class_accuracy": 0.806523
+      },
+      "integrity_checks": [
+        {
+          "dataset": "JM1",
+          "check": "halstead_length_identity",
+          "violations": 141,
+          "pct_of_rows": 1.3,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "JM1",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "JM1",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "JM1",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "JM1",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "JM1",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "KC1": {
+      "name": "KC1",
+      "role": "primary",
+      "source": "OpenML dataset id 1067 (kc1, version 1), file id 53950",
+      "url": "https://api.openml.org/data/v1/download/53950/kc1.arff",
+      "lineage": "promise",
+      "sha256": "fe0ea9ab3977bf3d2411dc72eefed2462ef4bf750a77668bdcf2acbb351c521d",
+      "notes": "Highest duplicate-row rate of the five.",
+      "citation": "Vanschoren, van Rijn, Bischl & Torgo (2013). OpenML: networked science in machine learning. SIGKDD Explorations 15(2), 49-60.",
+      "raw_file": {
+        "n_rows": 2109,
+        "n_columns": 22,
+        "columns": [
+          "loc",
+          "v(g)",
+          "ev(g)",
+          "iv(g)",
+          "n",
+          "v",
+          "l",
+          "d",
+          "i",
+          "e",
+          "b",
+          "t",
+          "lOCode",
+          "lOComment",
+          "lOBlank",
+          "locCodeAndComment",
+          "uniq_Op",
+          "uniq_Opnd",
+          "total_Op",
+          "total_Opnd",
+          "branchCount",
+          "defects"
+        ],
+        "target_column": "defects",
+        "raw_label_counts": {
+          "false": 1783,
+          "true": 326
+        },
+        "label_mapping": {
+          "true": 1,
+          "false": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 2109,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 897,
+        "duplicate_rows_pct": 42.53,
+        "distinct_rows": 1212,
+        "label_conflicting_groups": 20,
+        "label_conflicting_rows": 253,
+        "constant_features": [],
+        "near_zero_variance_features": [],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "v(g)",
+            "b": "iv(g)",
+            "spearman_rho": 0.9638
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9973
+          },
+          {
+            "a": "iv(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9625
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9996
+          },
+          {
+            "a": "n",
+            "b": "d",
+            "spearman_rho": 0.967
+          },
+          {
+            "a": "n",
+            "b": "i",
+            "spearman_rho": 0.9557
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.9939
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9767
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9935
+          },
+          {
+            "a": "n",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9596
+          },
+          {
+            "a": "n",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9775
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.992
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9879
+          },
+          {
+            "a": "v",
+            "b": "d",
+            "spearman_rho": 0.9669
+          },
+          {
+            "a": "v",
+            "b": "i",
+            "spearman_rho": 0.9568
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9941
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9772
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9937
+          },
+          {
+            "a": "v",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9621
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9793
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.9917
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9878
+          },
+          {
+            "a": "d",
+            "b": "e",
+            "spearman_rho": 0.9858
+          },
+          {
+            "a": "d",
+            "b": "t",
+            "spearman_rho": 0.9856
+          },
+          {
+            "a": "d",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9841
+          },
+          {
+            "a": "d",
+            "b": "total_Op",
+            "spearman_rho": 0.9746
+          },
+          {
+            "a": "i",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9822
+          },
+          {
+            "a": "i",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9642
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9711
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 0.9996
+          },
+          {
+            "a": "e",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9746
+          },
+          {
+            "a": "e",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9621
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.9908
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9785
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9734
+          },
+          {
+            "a": "b",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9605
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9739
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9697
+          },
+          {
+            "a": "t",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9742
+          },
+          {
+            "a": "t",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9621
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.9904
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9785
+          },
+          {
+            "a": "uniq_Op",
+            "b": "total_Op",
+            "spearman_rho": 0.9716
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Op",
+            "spearman_rho": 0.9559
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9915
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9675
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 326,
+        "n_non_defective": 1783,
+        "defective_rate": 0.154576,
+        "imbalance_ratio_neg_per_pos": 5.47,
+        "majority_class_accuracy": 0.845424
+      },
+      "integrity_checks": [
+        {
+          "dataset": "KC1",
+          "check": "halstead_length_identity",
+          "violations": 2,
+          "pct_of_rows": 0.09,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "KC1",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "KC1",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "KC1",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "KC1",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "KC1",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "KC2": {
+      "name": "KC2",
+      "role": "primary",
+      "source": "OpenML dataset id 1063 (kc2, version 1), file id 53946",
+      "url": "https://api.openml.org/data/v1/download/53946/kc2.arff",
+      "lineage": "promise",
+      "sha256": "832b27ed0b34faddd8d4b3c23cdc65e5118bd7694f016b449f3d0b70c8575fd5",
+      "notes": "PROMISE lineage only - KC2 has no NASA MDP counterpart and hence no Shepperd cleaned variant, so it is absent from the sensitivity set.",
+      "citation": "Vanschoren, van Rijn, Bischl & Torgo (2013). OpenML: networked science in machine learning. SIGKDD Explorations 15(2), 49-60.",
+      "raw_file": {
+        "n_rows": 522,
+        "n_columns": 22,
+        "columns": [
+          "loc",
+          "v(g)",
+          "ev(g)",
+          "iv(g)",
+          "n",
+          "v",
+          "l",
+          "d",
+          "i",
+          "e",
+          "b",
+          "t",
+          "lOCode",
+          "lOComment",
+          "lOBlank",
+          "lOCodeAndComment",
+          "uniq_Op",
+          "uniq_Opnd",
+          "total_Op",
+          "total_Opnd",
+          "branchCount",
+          "problems"
+        ],
+        "target_column": "problems",
+        "raw_label_counts": {
+          "no": 415,
+          "yes": 107
+        },
+        "label_mapping": {
+          "yes": 1,
+          "no": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 522,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 147,
+        "duplicate_rows_pct": 28.16,
+        "distinct_rows": 375,
+        "label_conflicting_groups": 6,
+        "label_conflicting_rows": 118,
+        "constant_features": [],
+        "near_zero_variance_features": [],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "loc",
+            "b": "n",
+            "spearman_rho": 0.9629
+          },
+          {
+            "a": "loc",
+            "b": "v",
+            "spearman_rho": 0.9624
+          },
+          {
+            "a": "loc",
+            "b": "e",
+            "spearman_rho": 0.9612
+          },
+          {
+            "a": "loc",
+            "b": "t",
+            "spearman_rho": 0.9595
+          },
+          {
+            "a": "loc",
+            "b": "lOCode",
+            "spearman_rho": 0.9822
+          },
+          {
+            "a": "loc",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9546
+          },
+          {
+            "a": "loc",
+            "b": "total_Op",
+            "spearman_rho": 0.9719
+          },
+          {
+            "a": "loc",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9637
+          },
+          {
+            "a": "v(g)",
+            "b": "iv(g)",
+            "spearman_rho": 0.9525
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9906
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9995
+          },
+          {
+            "a": "n",
+            "b": "d",
+            "spearman_rho": 0.9635
+          },
+          {
+            "a": "n",
+            "b": "i",
+            "spearman_rho": 0.9585
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.991
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9697
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9897
+          },
+          {
+            "a": "n",
+            "b": "lOCode",
+            "spearman_rho": 0.9776
+          },
+          {
+            "a": "n",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9689
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9801
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.975
+          },
+          {
+            "a": "v",
+            "b": "d",
+            "spearman_rho": 0.9638
+          },
+          {
+            "a": "v",
+            "b": "i",
+            "spearman_rho": 0.9583
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9912
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9702
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9901
+          },
+          {
+            "a": "v",
+            "b": "lOCode",
+            "spearman_rho": 0.9767
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9693
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.98
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9734
+          },
+          {
+            "a": "d",
+            "b": "e",
+            "spearman_rho": 0.9849
+          },
+          {
+            "a": "d",
+            "b": "t",
+            "spearman_rho": 0.9838
+          },
+          {
+            "a": "d",
+            "b": "lOCode",
+            "spearman_rho": 0.9601
+          },
+          {
+            "a": "d",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9584
+          },
+          {
+            "a": "d",
+            "b": "total_Op",
+            "spearman_rho": 0.9615
+          },
+          {
+            "a": "i",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9615
+          },
+          {
+            "a": "i",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9523
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9626
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 0.9989
+          },
+          {
+            "a": "e",
+            "b": "lOCode",
+            "spearman_rho": 0.9761
+          },
+          {
+            "a": "e",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9657
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.973
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9742
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9711
+          },
+          {
+            "a": "b",
+            "b": "lOCode",
+            "spearman_rho": 0.9572
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9583
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9524
+          },
+          {
+            "a": "t",
+            "b": "lOCode",
+            "spearman_rho": 0.9755
+          },
+          {
+            "a": "t",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9656
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.9719
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9741
+          },
+          {
+            "a": "lOCode",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.956
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Op",
+            "spearman_rho": 0.9685
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9651
+          },
+          {
+            "a": "uniq_Op",
+            "b": "total_Op",
+            "spearman_rho": 0.9578
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Op",
+            "spearman_rho": 0.9566
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9929
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.965
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 107,
+        "n_non_defective": 415,
+        "defective_rate": 0.204981,
+        "imbalance_ratio_neg_per_pos": 3.88,
+        "majority_class_accuracy": 0.795019
+      },
+      "integrity_checks": [
+        {
+          "dataset": "KC2",
+          "check": "halstead_length_identity",
+          "violations": 35,
+          "pct_of_rows": 6.7,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "KC2",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "KC2",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "KC2",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "KC2",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "KC2",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "PC1": {
+      "name": "PC1",
+      "role": "primary",
+      "source": "OpenML dataset id 1068 (pc1, version 1), file id 53951",
+      "url": "https://api.openml.org/data/v1/download/53951/pc1.arff",
+      "lineage": "promise",
+      "sha256": "a22470def91454aa442e54104e2856c53725e8c9108bdfaac867504982483f97",
+      "notes": "Column ORDER differs from the other files (lOBlank and locCodeAndComment are transposed) and several names are upper-cased. Handled by name-based mapping; never align these files positionally.",
+      "citation": "Vanschoren, van Rijn, Bischl & Torgo (2013). OpenML: networked science in machine learning. SIGKDD Explorations 15(2), 49-60.",
+      "raw_file": {
+        "n_rows": 1109,
+        "n_columns": 22,
+        "columns": [
+          "loc",
+          "v(g)",
+          "ev(g)",
+          "iv(G)",
+          "N",
+          "V",
+          "L",
+          "D",
+          "I",
+          "E",
+          "B",
+          "T",
+          "lOCode",
+          "lOComment",
+          "locCodeAndComment",
+          "lOBlank",
+          "uniq_Op",
+          "uniq_Opnd",
+          "total_Op",
+          "total_Opnd",
+          "branchCount",
+          "defects"
+        ],
+        "target_column": "defects",
+        "raw_label_counts": {
+          "false": 1032,
+          "true": 77
+        },
+        "label_mapping": {
+          "true": 1,
+          "false": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 1109,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 155,
+        "duplicate_rows_pct": 13.98,
+        "distinct_rows": 954,
+        "label_conflicting_groups": 6,
+        "label_conflicting_rows": 13,
+        "constant_features": [],
+        "near_zero_variance_features": [],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "loc",
+            "b": "n",
+            "spearman_rho": 0.9588
+          },
+          {
+            "a": "loc",
+            "b": "v",
+            "spearman_rho": 0.9608
+          },
+          {
+            "a": "loc",
+            "b": "b",
+            "spearman_rho": 0.9511
+          },
+          {
+            "a": "loc",
+            "b": "lOCode",
+            "spearman_rho": 0.9977
+          },
+          {
+            "a": "loc",
+            "b": "total_Op",
+            "spearman_rho": 0.9597
+          },
+          {
+            "a": "loc",
+            "b": "total_Opnd",
+            "spearman_rho": 0.952
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9943
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9991
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.983
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9883
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.983
+          },
+          {
+            "a": "n",
+            "b": "lOCode",
+            "spearman_rho": 0.9581
+          },
+          {
+            "a": "n",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9548
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9977
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.996
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9824
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9891
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9824
+          },
+          {
+            "a": "v",
+            "b": "lOCode",
+            "spearman_rho": 0.9602
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9622
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.9971
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.995
+          },
+          {
+            "a": "d",
+            "b": "e",
+            "spearman_rho": 0.954
+          },
+          {
+            "a": "d",
+            "b": "t",
+            "spearman_rho": 0.954
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.972
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 1.0
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.9831
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9761
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9723
+          },
+          {
+            "a": "b",
+            "b": "lOCode",
+            "spearman_rho": 0.9503
+          },
+          {
+            "a": "b",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9522
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9861
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9853
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.9831
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9761
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Op",
+            "spearman_rho": 0.9591
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9512
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Opnd",
+            "spearman_rho": 0.958
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9878
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 77,
+        "n_non_defective": 1032,
+        "defective_rate": 0.069432,
+        "imbalance_ratio_neg_per_pos": 13.4,
+        "majority_class_accuracy": 0.930568
+      },
+      "integrity_checks": [
+        {
+          "dataset": "PC1",
+          "check": "halstead_length_identity",
+          "violations": 2,
+          "pct_of_rows": 0.18,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "PC1",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "PC1",
+          "check": "loc_is_zero",
+          "violations": 48,
+          "pct_of_rows": 4.33,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "PC1",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "PC1",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "PC1",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "CM1_D2": {
+      "name": "CM1_D2",
+      "role": "sensitivity",
+      "source": "klainfo/NASADefectDataset @ 9a25ad6 - CleanedData/MDP/D''/CM1.arff",
+      "url": "https://raw.githubusercontent.com/klainfo/NASADefectDataset/9a25ad697a4f3177ea541392e9ed21005d5f7aa1/CleanedData/MDP/D%27%27/CM1.arff",
+      "lineage": "mdp",
+      "sha256": "870f523699f25bb78c1b6dab73961be8380cd73f3fd41fefe961c65048876a79",
+      "notes": "Shepperd et al. cleaned variant D''. Not used in the primary analysis.",
+      "citation": "klainfo/NASADefectDataset (GitHub), described by its maintainer as a backup of the NASA defect datasets published by Shepperd et al.",
+      "raw_file": {
+        "n_rows": 327,
+        "n_columns": 38,
+        "columns": [
+          "LOC_BLANK",
+          "BRANCH_COUNT",
+          "CALL_PAIRS",
+          "LOC_CODE_AND_COMMENT",
+          "LOC_COMMENTS",
+          "CONDITION_COUNT",
+          "CYCLOMATIC_COMPLEXITY",
+          "CYCLOMATIC_DENSITY",
+          "DECISION_COUNT",
+          "DECISION_DENSITY",
+          "DESIGN_COMPLEXITY",
+          "DESIGN_DENSITY",
+          "EDGE_COUNT",
+          "ESSENTIAL_COMPLEXITY",
+          "ESSENTIAL_DENSITY",
+          "LOC_EXECUTABLE",
+          "PARAMETER_COUNT",
+          "HALSTEAD_CONTENT",
+          "HALSTEAD_DIFFICULTY",
+          "HALSTEAD_EFFORT",
+          "HALSTEAD_ERROR_EST",
+          "HALSTEAD_LENGTH",
+          "HALSTEAD_LEVEL",
+          "HALSTEAD_PROG_TIME",
+          "HALSTEAD_VOLUME",
+          "MAINTENANCE_SEVERITY",
+          "MODIFIED_CONDITION_COUNT",
+          "MULTIPLE_CONDITION_COUNT",
+          "NODE_COUNT",
+          "NORMALIZED_CYLOMATIC_COMPLEXITY",
+          "NUM_OPERANDS",
+          "NUM_OPERATORS",
+          "NUM_UNIQUE_OPERANDS",
+          "NUM_UNIQUE_OPERATORS",
+          "NUMBER_OF_LINES",
+          "PERCENT_COMMENTS",
+          "LOC_TOTAL",
+          "Defective"
+        ],
+        "target_column": "Defective",
+        "raw_label_counts": {
+          "N": 285,
+          "Y": 42
+        },
+        "label_mapping": {
+          "Y": 1,
+          "N": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 327,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 0,
+        "duplicate_rows_pct": 0.0,
+        "distinct_rows": 327,
+        "label_conflicting_groups": 0,
+        "label_conflicting_rows": 0,
+        "constant_features": [],
+        "near_zero_variance_features": [
+          "l"
+        ],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "loc",
+            "b": "n",
+            "spearman_rho": 0.9517
+          },
+          {
+            "a": "loc",
+            "b": "v",
+            "spearman_rho": 0.9525
+          },
+          {
+            "a": "loc",
+            "b": "b",
+            "spearman_rho": 0.9514
+          },
+          {
+            "a": "loc",
+            "b": "lOCode",
+            "spearman_rho": 0.9803
+          },
+          {
+            "a": "loc",
+            "b": "total_Op",
+            "spearman_rho": 0.9501
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9985
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9989
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.9819
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9988
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9819
+          },
+          {
+            "a": "n",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.958
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9952
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9898
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9797
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9997
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9797
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9671
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.9947
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9886
+          },
+          {
+            "a": "l",
+            "b": "d",
+            "spearman_rho": -0.9963
+          },
+          {
+            "a": "i",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9516
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9797
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 1.0
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.977
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9736
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9797
+          },
+          {
+            "a": "b",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9665
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9946
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9886
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.977
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9736
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Op",
+            "spearman_rho": 0.9509
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9552
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9726
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 42,
+        "n_non_defective": 285,
+        "defective_rate": 0.12844,
+        "imbalance_ratio_neg_per_pos": 6.79,
+        "majority_class_accuracy": 0.87156
+      },
+      "integrity_checks": [
+        {
+          "dataset": "CM1_D2",
+          "check": "halstead_length_identity",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "CM1_D2",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "CM1_D2",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "CM1_D2",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "CM1_D2",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "CM1_D2",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "JM1_D2": {
+      "name": "JM1_D2",
+      "role": "sensitivity",
+      "source": "klainfo/NASADefectDataset @ 9a25ad6 - CleanedData/MDP/D''/JM1.arff",
+      "url": "https://raw.githubusercontent.com/klainfo/NASADefectDataset/9a25ad697a4f3177ea541392e9ed21005d5f7aa1/CleanedData/MDP/D%27%27/JM1.arff",
+      "lineage": "mdp",
+      "sha256": "579060380b8d8cb1d9d9414ebf2eb742c9c90faf491ff1182e2c15bb2aaac022",
+      "notes": "Shepperd et al. cleaned variant D''. Not used in the primary analysis.",
+      "citation": "klainfo/NASADefectDataset (GitHub), described by its maintainer as a backup of the NASA defect datasets published by Shepperd et al.",
+      "raw_file": {
+        "n_rows": 7720,
+        "n_columns": 22,
+        "columns": [
+          "LOC_BLANK",
+          "BRANCH_COUNT",
+          "LOC_CODE_AND_COMMENT",
+          "LOC_COMMENTS",
+          "CYCLOMATIC_COMPLEXITY",
+          "DESIGN_COMPLEXITY",
+          "ESSENTIAL_COMPLEXITY",
+          "LOC_EXECUTABLE",
+          "HALSTEAD_CONTENT",
+          "HALSTEAD_DIFFICULTY",
+          "HALSTEAD_EFFORT",
+          "HALSTEAD_ERROR_EST",
+          "HALSTEAD_LENGTH",
+          "HALSTEAD_LEVEL",
+          "HALSTEAD_PROG_TIME",
+          "HALSTEAD_VOLUME",
+          "NUM_OPERANDS",
+          "NUM_OPERATORS",
+          "NUM_UNIQUE_OPERANDS",
+          "NUM_UNIQUE_OPERATORS",
+          "LOC_TOTAL",
+          "label"
+        ],
+        "target_column": "label",
+        "raw_label_counts": {
+          "N": 6108,
+          "Y": 1612
+        },
+        "label_mapping": {
+          "Y": 1,
+          "N": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 7720,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 0,
+        "duplicate_rows_pct": 0.0,
+        "distinct_rows": 7720,
+        "label_conflicting_groups": 0,
+        "label_conflicting_rows": 0,
+        "constant_features": [],
+        "near_zero_variance_features": [],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "loc",
+            "b": "lOCode",
+            "spearman_rho": 0.9747
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9963
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9986
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.9812
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.998
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9812
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9963
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9916
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9791
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9994
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9791
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.9942
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9914
+          },
+          {
+            "a": "l",
+            "b": "d",
+            "spearman_rho": -0.9642
+          },
+          {
+            "a": "d",
+            "b": "e",
+            "spearman_rho": 0.9538
+          },
+          {
+            "a": "d",
+            "b": "t",
+            "spearman_rho": 0.9538
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9784
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 1.0
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.983
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9655
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9784
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9936
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9909
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.983
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9655
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9772
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 1612,
+        "n_non_defective": 6108,
+        "defective_rate": 0.208808,
+        "imbalance_ratio_neg_per_pos": 3.79,
+        "majority_class_accuracy": 0.791192
+      },
+      "integrity_checks": [
+        {
+          "dataset": "JM1_D2",
+          "check": "halstead_length_identity",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "JM1_D2",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "JM1_D2",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "JM1_D2",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "JM1_D2",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "JM1_D2",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "KC1_D2": {
+      "name": "KC1_D2",
+      "role": "sensitivity",
+      "source": "klainfo/NASADefectDataset @ 9a25ad6 - CleanedData/MDP/D''/KC1.arff",
+      "url": "https://raw.githubusercontent.com/klainfo/NASADefectDataset/9a25ad697a4f3177ea541392e9ed21005d5f7aa1/CleanedData/MDP/D%27%27/KC1.arff",
+      "lineage": "mdp",
+      "sha256": "5cea7a3e02ff9954a74b3ef29ad895afaacff82a8c9cf63c8b90023d497a4ca8",
+      "notes": "Shepperd et al. cleaned variant D''. Not used in the primary analysis.",
+      "citation": "klainfo/NASADefectDataset (GitHub), described by its maintainer as a backup of the NASA defect datasets published by Shepperd et al.",
+      "raw_file": {
+        "n_rows": 1162,
+        "n_columns": 22,
+        "columns": [
+          "LOC_BLANK",
+          "BRANCH_COUNT",
+          "LOC_CODE_AND_COMMENT",
+          "LOC_COMMENTS",
+          "CYCLOMATIC_COMPLEXITY",
+          "DESIGN_COMPLEXITY",
+          "ESSENTIAL_COMPLEXITY",
+          "LOC_EXECUTABLE",
+          "HALSTEAD_CONTENT",
+          "HALSTEAD_DIFFICULTY",
+          "HALSTEAD_EFFORT",
+          "HALSTEAD_ERROR_EST",
+          "HALSTEAD_LENGTH",
+          "HALSTEAD_LEVEL",
+          "HALSTEAD_PROG_TIME",
+          "HALSTEAD_VOLUME",
+          "NUM_OPERANDS",
+          "NUM_OPERATORS",
+          "NUM_UNIQUE_OPERANDS",
+          "NUM_UNIQUE_OPERATORS",
+          "LOC_TOTAL",
+          "Defective"
+        ],
+        "target_column": "Defective",
+        "raw_label_counts": {
+          "N": 868,
+          "Y": 294
+        },
+        "label_mapping": {
+          "Y": 1,
+          "N": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 1162,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 0,
+        "duplicate_rows_pct": 0.0,
+        "distinct_rows": 1162,
+        "label_conflicting_groups": 0,
+        "label_conflicting_rows": 0,
+        "constant_features": [],
+        "near_zero_variance_features": [],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "loc",
+            "b": "lOCode",
+            "spearman_rho": 0.963
+          },
+          {
+            "a": "v(g)",
+            "b": "iv(g)",
+            "spearman_rho": 0.9581
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9959
+          },
+          {
+            "a": "iv(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9568
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9993
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.9895
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9974
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9895
+          },
+          {
+            "a": "n",
+            "b": "lOCode",
+            "spearman_rho": 0.9671
+          },
+          {
+            "a": "n",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.965
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9968
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9922
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.9889
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.998
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.9889
+          },
+          {
+            "a": "v",
+            "b": "lOCode",
+            "spearman_rho": 0.9657
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9705
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.9956
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9923
+          },
+          {
+            "a": "d",
+            "b": "e",
+            "spearman_rho": 0.9698
+          },
+          {
+            "a": "d",
+            "b": "t",
+            "spearman_rho": 0.9698
+          },
+          {
+            "a": "d",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9661
+          },
+          {
+            "a": "i",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9538
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9869
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 1.0
+          },
+          {
+            "a": "e",
+            "b": "lOCode",
+            "spearman_rho": 0.9608
+          },
+          {
+            "a": "e",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9528
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.989
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9779
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9869
+          },
+          {
+            "a": "b",
+            "b": "lOCode",
+            "spearman_rho": 0.9647
+          },
+          {
+            "a": "b",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9688
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9938
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9907
+          },
+          {
+            "a": "t",
+            "b": "lOCode",
+            "spearman_rho": 0.9608
+          },
+          {
+            "a": "t",
+            "b": "uniq_Op",
+            "spearman_rho": 0.9528
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.989
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9779
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Op",
+            "spearman_rho": 0.9628
+          },
+          {
+            "a": "lOCode",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9612
+          },
+          {
+            "a": "uniq_Opnd",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9771
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9797
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 294,
+        "n_non_defective": 868,
+        "defective_rate": 0.253012,
+        "imbalance_ratio_neg_per_pos": 2.95,
+        "majority_class_accuracy": 0.746988
+      },
+      "integrity_checks": [
+        {
+          "dataset": "KC1_D2",
+          "check": "halstead_length_identity",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "KC1_D2",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "KC1_D2",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "KC1_D2",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "KC1_D2",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "KC1_D2",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    },
+    "PC1_D2": {
+      "name": "PC1_D2",
+      "role": "sensitivity",
+      "source": "klainfo/NASADefectDataset @ 9a25ad6 - CleanedData/MDP/D''/PC1.arff",
+      "url": "https://raw.githubusercontent.com/klainfo/NASADefectDataset/9a25ad697a4f3177ea541392e9ed21005d5f7aa1/CleanedData/MDP/D%27%27/PC1.arff",
+      "lineage": "mdp",
+      "sha256": "9d1dd98f7f121206813cc0be4fcbc9fe4502ca42cca882e697bb300109046f21",
+      "notes": "Shepperd et al. cleaned variant D''. Not used in the primary analysis.",
+      "citation": "klainfo/NASADefectDataset (GitHub), described by its maintainer as a backup of the NASA defect datasets published by Shepperd et al.",
+      "raw_file": {
+        "n_rows": 679,
+        "n_columns": 38,
+        "columns": [
+          "LOC_BLANK",
+          "BRANCH_COUNT",
+          "CALL_PAIRS",
+          "LOC_CODE_AND_COMMENT",
+          "LOC_COMMENTS",
+          "CONDITION_COUNT",
+          "CYCLOMATIC_COMPLEXITY",
+          "CYCLOMATIC_DENSITY",
+          "DECISION_COUNT",
+          "DECISION_DENSITY",
+          "DESIGN_COMPLEXITY",
+          "DESIGN_DENSITY",
+          "EDGE_COUNT",
+          "ESSENTIAL_COMPLEXITY",
+          "ESSENTIAL_DENSITY",
+          "LOC_EXECUTABLE",
+          "PARAMETER_COUNT",
+          "HALSTEAD_CONTENT",
+          "HALSTEAD_DIFFICULTY",
+          "HALSTEAD_EFFORT",
+          "HALSTEAD_ERROR_EST",
+          "HALSTEAD_LENGTH",
+          "HALSTEAD_LEVEL",
+          "HALSTEAD_PROG_TIME",
+          "HALSTEAD_VOLUME",
+          "MAINTENANCE_SEVERITY",
+          "MODIFIED_CONDITION_COUNT",
+          "MULTIPLE_CONDITION_COUNT",
+          "NODE_COUNT",
+          "NORMALIZED_CYLOMATIC_COMPLEXITY",
+          "NUM_OPERANDS",
+          "NUM_OPERATORS",
+          "NUM_UNIQUE_OPERANDS",
+          "NUM_UNIQUE_OPERATORS",
+          "NUMBER_OF_LINES",
+          "PERCENT_COMMENTS",
+          "LOC_TOTAL",
+          "Defective"
+        ],
+        "target_column": "Defective",
+        "raw_label_counts": {
+          "N": 624,
+          "Y": 55
+        },
+        "label_mapping": {
+          "Y": 1,
+          "N": 0
+        }
+      },
+      "canonical": {
+        "n_rows": 679,
+        "n_features": 21,
+        "dtypes": [
+          "float64"
+        ],
+        "n_missing_total": 0,
+        "rows_with_missing": 0,
+        "missing_by_feature": {},
+        "n_infinite": 0,
+        "duplicate_rows": 0,
+        "duplicate_rows_pct": 0.0,
+        "distinct_rows": 679,
+        "label_conflicting_groups": 0,
+        "label_conflicting_rows": 0,
+        "constant_features": [],
+        "near_zero_variance_features": [
+          "l"
+        ],
+        "duplicate_column_pairs": [],
+        "highly_correlated_pairs": [
+          {
+            "a": "loc",
+            "b": "lOCode",
+            "spearman_rho": 0.9968
+          },
+          {
+            "a": "v(g)",
+            "b": "branchCount",
+            "spearman_rho": 0.9892
+          },
+          {
+            "a": "n",
+            "b": "v",
+            "spearman_rho": 0.9989
+          },
+          {
+            "a": "n",
+            "b": "e",
+            "spearman_rho": 0.9785
+          },
+          {
+            "a": "n",
+            "b": "b",
+            "spearman_rho": 0.9984
+          },
+          {
+            "a": "n",
+            "b": "t",
+            "spearman_rho": 0.9785
+          },
+          {
+            "a": "n",
+            "b": "total_Op",
+            "spearman_rho": 0.9972
+          },
+          {
+            "a": "n",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9952
+          },
+          {
+            "a": "v",
+            "b": "e",
+            "spearman_rho": 0.975
+          },
+          {
+            "a": "v",
+            "b": "b",
+            "spearman_rho": 0.9995
+          },
+          {
+            "a": "v",
+            "b": "t",
+            "spearman_rho": 0.975
+          },
+          {
+            "a": "v",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9502
+          },
+          {
+            "a": "v",
+            "b": "total_Op",
+            "spearman_rho": 0.9964
+          },
+          {
+            "a": "v",
+            "b": "total_Opnd",
+            "spearman_rho": 0.994
+          },
+          {
+            "a": "l",
+            "b": "d",
+            "spearman_rho": -0.9962
+          },
+          {
+            "a": "i",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9539
+          },
+          {
+            "a": "e",
+            "b": "b",
+            "spearman_rho": 0.9745
+          },
+          {
+            "a": "e",
+            "b": "t",
+            "spearman_rho": 1.0
+          },
+          {
+            "a": "e",
+            "b": "total_Op",
+            "spearman_rho": 0.9784
+          },
+          {
+            "a": "e",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9702
+          },
+          {
+            "a": "b",
+            "b": "t",
+            "spearman_rho": 0.9745
+          },
+          {
+            "a": "b",
+            "b": "uniq_Opnd",
+            "spearman_rho": 0.9501
+          },
+          {
+            "a": "b",
+            "b": "total_Op",
+            "spearman_rho": 0.9957
+          },
+          {
+            "a": "b",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9938
+          },
+          {
+            "a": "t",
+            "b": "total_Op",
+            "spearman_rho": 0.9784
+          },
+          {
+            "a": "t",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9702
+          },
+          {
+            "a": "total_Op",
+            "b": "total_Opnd",
+            "spearman_rho": 0.9855
+          }
+        ]
+      },
+      "class_distribution": {
+        "n_defective": 55,
+        "n_non_defective": 624,
+        "defective_rate": 0.081001,
+        "imbalance_ratio_neg_per_pos": 11.35,
+        "majority_class_accuracy": 0.918999
+      },
+      "integrity_checks": [
+        {
+          "dataset": "PC1_D2",
+          "check": "halstead_length_identity",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "n should equal total_Op + total_Opnd"
+        },
+        {
+          "dataset": "PC1_D2",
+          "check": "cyclomatic_complexity_lt_1",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "v(g) >= 1 for any connected control-flow graph"
+        },
+        {
+          "dataset": "PC1_D2",
+          "check": "loc_is_zero",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "loc > 0 for a module that exists"
+        },
+        {
+          "dataset": "PC1_D2",
+          "check": "negative_metric_value",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "all 21 metrics are counts, volumes or times, so cannot be negative"
+        },
+        {
+          "dataset": "PC1_D2",
+          "check": "unique_exceeds_total_operators",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Op <= total_Op"
+        },
+        {
+          "dataset": "PC1_D2",
+          "check": "unique_exceeds_total_operands",
+          "violations": 0,
+          "pct_of_rows": 0.0,
+          "definition": "uniq_Opnd <= total_Opnd"
+        }
+      ]
+    }
+  }
+}

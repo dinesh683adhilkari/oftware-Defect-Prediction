@@ -1,0 +1,13 @@
+# Normalise text files to LF in the repository.
+* text=auto eol=lf
+
+# ---------------------------------------------------------------------------
+# Raw datasets are checksummed byte-for-byte in data/raw/MANIFEST.sha256.
+# Marking them binary stops Git from translating line endings on checkout:
+# without this, cloning on Windows (core.autocrlf=true) rewrites LF to CRLF,
+# which changes every SHA-256 and makes the loader reject its own data.
+# ---------------------------------------------------------------------------
+data/raw/** binary
+
+# Generated evidence tables - diff as text, never line-ending-translated.
+experiments/results/*.csv text eol=lf
