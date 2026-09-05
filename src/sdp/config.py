@@ -33,6 +33,7 @@ REPORTS_DIR: Path = PROJECT_ROOT / "reports"
 FIGURES_DIR: Path = REPORTS_DIR / "figures"
 TABLES_DIR: Path = REPORTS_DIR / "tables"
 LOGS_DIR: Path = REPORTS_DIR / "logs"
+EDA_DIR: Path = REPORTS_DIR / "eda"      # Phase 3 narrative reports and detail tables
 
 EXPERIMENTS_DIR: Path = PROJECT_ROOT / "experiments"
 RESULTS_DIR: Path = EXPERIMENTS_DIR / "results"
@@ -50,6 +51,7 @@ WRITABLE_DIRS: tuple[Path, ...] = (
     FIGURES_DIR,
     TABLES_DIR,
     LOGS_DIR,
+    EDA_DIR,
     RESULTS_DIR,
     MODELS_DIR,
 )
