@@ -371,6 +371,25 @@ def assert_policy_invariants(before: pd.DataFrame, after: pd.DataFrame,
         )
 
 
+def assert_policies_match(source_policy: str, target_policy: str) -> None:
+    """Guard for cross-project experiments (RQ5): one policy per transfer pair.
+
+    Training on a primary-track source and testing on a sensitivity-track target
+    would confound the transfer effect with the duplicate-policy effect - the two
+    populations differ in size, class balance and module-size distribution. The
+    comparison would then measure both at once and separate neither.
+    """
+    validate_policy(source_policy)
+    validate_policy(target_policy)
+    if source_policy != target_policy:
+        raise PolicyError(
+            "cross-project experiments must use one duplicate policy for both "
+            f"source and target; got source={source_policy!r}, "
+            f"target={target_policy!r}. Mixing tracks confounds the transfer "
+            "effect with the duplicate-policy effect."
+        )
+
+
 def derived_path(dataset: str) -> Path:
     """Filesystem location of one derived sensitivity dataset."""
     return DERIVED_DIR / f"{dataset}_dedup.csv"
