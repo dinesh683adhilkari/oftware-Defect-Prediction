@@ -45,11 +45,23 @@ read; no citation is to be inserted from memory.*
 
 ## 7. Methodology
 
-*Not yet written — Phase 4 onwards.*
+*Narrative not yet written — Phase 4 onwards.* The methodological decisions
+themselves are **frozen** and must be reproduced faithfully in this section when
+it is written: see [`eda/phase3_methodology_freeze.md`](eda/phase3_methodology_freeze.md)
+(prose), `src/sdp/policy.py` (code) and `tests/test_policy.py` (enforcement).
+
+The study runs a **dual-track duplicate policy** (Decision 1): a primary track on
+the unmodified datasets and a pre-declared sensitivity track with exact duplicates
+removed. The difference between the tracks is the study's estimate of duplication
+bias, not an afterthought.
 
 ## 8. Data Preprocessing
 
-*Not yet written — Phase 4.*
+*Not yet written — Phase 4.* Constraints already fixed by the freeze: every
+parameter-learning transformation is fitted inside training folds only;
+conflicting-label groups, near-duplicates, statistical outliers, JM1's five
+incomplete rows and PC1's 48 `loc = 0` rows are all retained; no dataset-wide
+transformation is applied.
 
 ## 9. Machine Learning Models
 
@@ -109,4 +121,8 @@ metrics; and the fact that all conclusions are correlational, not causal.*
 | Protocol constants | `src/sdp/config.py` |
 | Experiment results table | `experiments/results/model_results.csv` |
 | Run logs | `reports/logs/` |
-| Dataset checksums | `data/raw/MANIFEST.sha256` *(Phase 2)* |
+| Dataset checksums | `data/raw/MANIFEST.sha256` |
+| Derived-data checksums | `data/interim/sensitivity_dedup/MANIFEST.sha256` |
+| Derived-data provenance | `data/interim/sensitivity_dedup/PROVENANCE.json` |
+| **Methodology freeze** | `reports/eda/phase3_methodology_freeze.md` |
+| Exploratory analysis | `reports/eda/phase3_eda_report.md` |

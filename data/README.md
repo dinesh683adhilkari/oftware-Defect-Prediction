@@ -1,15 +1,17 @@
 # Data directory
 
-**Status: Phase 2 complete.** `data/raw/` is populated and frozen. Every figure
-below was produced by `scripts/02_inspect_datasets.py` from the checksummed
-files; nothing here is quoted from the literature or from memory.
+**Status: Phases 2-3 complete; methodology frozen 2026-09-05.** `data/raw/` is
+populated and frozen. Every number below was produced by the scripts named beside
+it from the checksummed files; nothing here is quoted from the literature or from
+memory.
 
 Regenerate with:
 
 ```bash
-python scripts/01_download_datasets.py     # fetch + checksum
+python scripts/01_download_datasets.py                 # fetch + checksum
 python scripts/01_download_datasets.py --verify-only
-python scripts/02_inspect_datasets.py      # inspection tables
+python scripts/02_inspect_datasets.py                  # inspection tables
+python scripts/03_build_derived_datasets.py            # sensitivity track
 ```
 
 ---
@@ -19,11 +21,46 @@ python scripts/02_inspect_datasets.py      # inspection tables
 | Directory | Contents | Version-controlled? |
 |---|---|---|
 | `raw/` | Source files exactly as downloaded, plus `MANIFEST.sha256`. **Never modified.** | Yes |
-| `interim/` | Scratch artefacts between pipeline stages. | No — regenerable |
+| `interim/` | Derived data produced from `raw/` by a documented, deterministic transformation. | No — regenerable |
 | `processed/` | Model-ready tables from the preprocessing stage. | No — regenerable |
 
 `sdp.datasets.load_dataset()` is a pure read: `tests/test_datasets.py` asserts
 that the file checksum is unchanged after loading.
+
+### 1.1 `interim/sensitivity_dedup/` — the Decision 1 sensitivity track
+
+Produced by `scripts/03_build_derived_datasets.py` under the frozen methodology
+([`reports/eda/phase3_methodology_freeze.md`](../reports/eda/phase3_methodology_freeze.md)).
+
+| Dataset | Rows before → after | Removed | Defect % before → after | Conflict groups |
+|---|---|---:|---|---:|
+| CM1 | 505 → 456 | 49 (9.70 %) | 9.50 → 10.31 | 1 → 1 |
+| JM1 | 10,885 → 8,912 | 1,973 (18.13 %) | 19.35 → 22.52 | 88 → 88 |
+| KC1 | 2,109 → 1,212 | 897 (42.53 %) | 15.46 → 25.99 | 20 → 20 |
+| KC2 | 522 → 375 | 147 (28.16 %) | 20.50 → 28.00 | 6 → 6 |
+| PC1 | 1,109 → 954 | 155 (13.98 %) | 6.94 → 7.34 | 6 → 6 |
+
+**Transformation:** `pandas.DataFrame.drop_duplicates(keep="first")` over all 21
+canonical features **and** the target. A row is removed only if an earlier row is
+identical in every one of them. No randomness, so the output is deterministic and
+checksummed in `MANIFEST.sha256`; full provenance, including the exact removed row
+indices, is in `PROVENANCE.json`.
+
+**What is *not* removed**, by Decisions 1, 2, 4, 5 and 6: near-duplicates,
+conflicting-label groups (their count is unchanged in every dataset — the arithmetic
+check that the decision was honoured), statistical outliers, JM1's five incomplete
+rows, and PC1's 48 `loc = 0` rows.
+
+**The primary track is not materialised here.** It is the unmodified data in
+`raw/`, loaded through `sdp.datasets.load_dataset`. A second copy could drift from
+the source it claims to be.
+
+Rebuild and verify:
+
+```bash
+python scripts/03_build_derived_datasets.py
+python scripts/03_build_derived_datasets.py --verify-only
+```
 
 ## 2. Provenance
 

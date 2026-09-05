@@ -1,0 +1,6 @@
+dataset,n_rows,n_violations,pct_violations,pct_rows_with_fractional_n,discrepancy_min,discrepancy_max,discrepancy_median,abs_discrepancy_median,abs_discrepancy_max,n_violations_abs_le_1,pct_violations_abs_le_1,n_violations_abs_gt_10,n_positive_discrepancy,n_negative_discrepancy,most_common_discrepancies,n_loc_zero,pct_loc_zero,n_all_metrics_zero,n_some_metric_nonzero,defect_pct_among_loc_zero,defect_pct_overall,n_distinct_rows_among_loc_zero,median_lOCode_among_loc_zero,median_v_among_loc_zero,median_branchCount_among_loc_zero,max_v_among_loc_zero
+CM1,505,0,0.0,0.0,,,,,,,,,,,,0,0.0,,,,,,,,,
+JM1,10885,141,1.2953605879650896,0.009186954524575104,-482.0,141.0,-3.0,3.0,482.0,31.0,21.98581560283688,24.0,11.0,130.0,"-1 x29, -2 x29, -3 x20, -7 x9, -4 x8",0,0.0,,,,,,,,,
+KC1,2109,2,0.0948316737790422,0.0474158368895211,-1.0999999999999999,-1.0,-1.0499999999999998,1.0499999999999998,1.0999999999999999,1.0,50.0,0.0,0.0,2.0,"-1.1 x1, -1 x1",0,0.0,,,,,,,,,
+KC2,522,35,6.704980842911877,0.19157088122605362,-254.0,254.0,-1.0,22.0,254.0,2.0,5.714285714285714,24.0,16.0,19.0,"-1 x2, -24 x2, 24 x2, -3 x2, 3 x2",0,0.0,,,,,,,,,
+PC1,1109,2,0.18034265103697025,0.09017132551848511,-1.0999999999999999,-1.0,-1.0499999999999998,1.0499999999999998,1.0999999999999999,1.0,50.0,0.0,0.0,2.0,"-1.1 x1, -1 x1",48,4.328223624887285,0.0,48.0,0.0,6.943192064923355,6.0,0.0,2.0,1.0,39.86

@@ -2,10 +2,13 @@
 
 ### A Cross-Dataset Empirical Study
 
-> **Project status: Phase 1 of 15 complete (repository and environment setup).**
-> No experiments have been run yet. **No results are reported anywhere in this
-> repository, and none will be written until the corresponding code has actually
-> executed.** Sections below marked *PENDING* are structural placeholders.
+> **Project status: Phases 1-3 of 15 complete. Methodology FROZEN 2026-09-05.**
+> Datasets acquired and frozen (Phase 2); exploratory analysis complete (Phase 3);
+> the seven methodological decisions governing Phase 4 onward are recorded in
+> [`reports/eda/phase3_methodology_freeze.md`](reports/eda/phase3_methodology_freeze.md)
+> and enforced by `tests/test_policy.py`.
+> **No model has been trained and no result is reported anywhere in this
+> repository.** Sections below marked *PENDING* are structural placeholders.
 
 ---
 
@@ -54,20 +57,38 @@ accuracy-focused reporting:
 
 ## 4. Datasets
 
-*PENDING — populated in Phase 2.* Target datasets: **CM1, JM1, KC1, KC2, PC1**
-(NASA MDP, distributed via the PROMISE repository). Exact provenance, download
-URLs, SHA-256 checksums, and a discussion of the known data-quality problems in
-these datasets will be recorded in [`data/README.md`](data/README.md) once the
-files have actually been obtained and inspected.
+**CM1, JM1, KC1, KC2, PC1** (NASA MDP / PROMISE), on a shared 21-metric schema,
+plus four D'' cleaned variants held as sensitivity references. Exact provenance,
+pinned download URLs, SHA-256 checksums and the measured data-quality findings
+are in [`data/README.md`](data/README.md).
 
 ## 5. Dataset descriptions
 
-*PENDING — Phase 2/3.*
+See [`data/README.md`](data/README.md) §4 for measured characteristics and
+[`reports/eda/phase3_eda_report.md`](reports/eda/phase3_eda_report.md) for the
+full exploratory analysis.
 
 ## 6. Methodology
 
-*PENDING — Phase 4 onwards.* The protocol constants that govern every
-experiment are declared in one place, [`src/sdp/config.py`](src/sdp/config.py):
+**The methodology is frozen.** The seven decisions governing which population is
+studied and how it may be transformed are recorded in
+[`reports/eda/phase3_methodology_freeze.md`](reports/eda/phase3_methodology_freeze.md),
+mirrored as constants in [`src/sdp/policy.py`](src/sdp/policy.py), and asserted by
+`tests/test_policy.py` - so changing one **breaks the build** rather than drifting
+silently. Amending them requires the procedure at the end of the freeze document.
+
+| # | Decision | Frozen as |
+|---|---|---|
+| 1 | Duplicate policy: dual-track (primary = all rows, sensitivity = exact duplicates removed) | `DUPLICATE_POLICIES` |
+| 2 | Conflicting labels retained in both tracks | `assert_policy_invariants` |
+| 3 | D'' variants are sensitivity references, not the primary population | `PRIMARY_DATASETS` |
+| 4 | JM1's 5 incomplete rows retained; imputation is pipeline-internal | Phase 4 pipeline |
+| 5 | PC1's 48 `loc = 0` rows retained and documented | freeze doc |
+| 6 | No dataset-wide transformation; scaling is model-specific and fitted on training folds | Phase 4 pipeline |
+| 7 | KC1/KC2 results always reported with their duplicate context | reporting rule |
+
+The protocol constants that govern every experiment are declared in one place,
+[`src/sdp/config.py`](src/sdp/config.py):
 
 | Constant | Value | Rationale |
 |---|---|---|
@@ -78,7 +99,12 @@ experiment are declared in one place, [`src/sdp/config.py`](src/sdp/config.py):
 
 ## 7. Preprocessing
 
-*PENDING — Phase 4.*
+*Implementation PENDING — Phase 4.* The policy is already fixed: every
+parameter-learning step (imputation, scaling, resampling, feature selection) is
+fitted **inside training folds only**, via `imblearn.pipeline.Pipeline`. The
+duplicate policy is applied *before* the train/test split, identically to both
+partitions, because it defines the population rather than transforming features.
+See Decisions 1, 4 and 6 of the freeze.
 
 ## 8. Models
 
@@ -165,8 +191,12 @@ python scripts/00_check_environment.py     # writes reports/environment.json
 | Step | Command | Phase |
 |---|---|---|
 | Check environment | `python scripts/00_check_environment.py` | 1 ✅ |
-| Download / prepare datasets | *PENDING* | 2 |
-| Exploratory data analysis | *PENDING* | 3 |
+| Download + freeze datasets | `python scripts/01_download_datasets.py` | 2 ✅ |
+| Verify raw data checksums | `python scripts/01_download_datasets.py --verify-only` | 2 ✅ |
+| Inspect datasets | `python scripts/02_inspect_datasets.py` | 2 ✅ |
+| Exploratory data analysis | `python scripts/03_run_eda.py` | 3 ✅ |
+| Build sensitivity-track data | `python scripts/03_build_derived_datasets.py` | 3 ✅ |
+| Verify derived data checksums | `python scripts/03_build_derived_datasets.py --verify-only` | 3 ✅ |
 | Run preprocessing | *PENDING* | 4 |
 | Baseline models | *PENDING* | 5 |
 | Imbalance experiments | *PENDING* | 6 |
@@ -193,15 +223,18 @@ python scripts/00_check_environment.py     # writes reports/environment.json
 .
 ├── data/
 │   ├── raw/          # immutable source datasets + SHA-256 manifest (committed)
-│   ├── interim/      # scratch space between stages (git-ignored)
+│   ├── interim/      # derived, regenerable data (git-ignored)
+│   │   └── sensitivity_dedup/   # Decision 1 sensitivity track + PROVENANCE.json
 │   └── processed/    # regenerable model-ready data (git-ignored)
 ├── src/sdp/          # importable research package
+│   └── policy.py     # the frozen methodology, in code
 ├── scripts/          # numbered, runnable pipeline stages
 ├── experiments/
 │   └── results/      # model_results.csv — the evidential record (committed)
 ├── reports/
 │   ├── figures/      # generated figures (git-ignored, regenerable)
-│   ├── tables/
+│   ├── tables/       # evidence tables behind every reported number
+│   ├── eda/          # Phase 3 reports + the METHODOLOGY FREEZE
 │   ├── logs/         # run logs (audit trail)
 │   └── research_report.md
 ├── models/           # serialised artefacts (joblib)
