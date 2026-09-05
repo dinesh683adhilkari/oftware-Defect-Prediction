@@ -1,26 +1,30 @@
-"""Experiment runner and the result-record schema.
+"""Experiment runner, result-record schema, and out-of-fold persistence.
 
 One row of ``experiments/results/model_results.csv`` is one
-(dataset x duplicate_policy x model x balancing x feature_config) evaluation. The
-row carries enough provenance to reconstruct exactly how it was produced.
+(dataset x duplicate_policy x model x balancing x feature_config x
+threshold_policy) evaluation, carrying enough provenance to reconstruct exactly
+how it was produced.
 
 ``duplicate_policy`` cannot be omitted
 --------------------------------------
 It is a required constructor argument of :class:`ExperimentRecord` with no
-default, so a record without it raises ``TypeError`` before any I/O happens; it
-is validated against the frozen closed set, so a typo raises ``PolicyError``; and
-:func:`append_result` re-checks the schema before writing. A result row whose
-policy is unknown is worse than no row at all - the whole point of the dual track
-is that every number is attributable to one population.
+default, so a record without it raises ``TypeError`` before any I/O; it is
+validated against the frozen closed set; and :func:`write_results` re-checks the
+schema before writing.
 
-The test set stays sealed in Phase 4
-------------------------------------
-No model has been *selected* yet: tuning is Phase 7 and selection is Phase 11.
-The protocol evaluates the sealed test set once, for the selected model, so Phase
-4 computes cross-validation metrics only. The ``test_*`` columns exist in the
-schema and are ``NaN`` with ``test_evaluated=False``. :func:`evaluate_on_test` is
-implemented but must be called deliberately; nothing in the Phase 4 grid calls
-it.
+``threshold_policy`` carries a default, and that is deliberate
+--------------------------------------------------------------
+Its default is ``fixed_0.5`` - which is not "missing" but a precise description
+of what Phase 4 did, before Decision 8 existed. It is validated against the
+frozen set on construction and required to be non-null at write time, so it
+cannot be absent from a stored result.
+
+The test set stays sealed
+-------------------------
+No model has been selected: tuning is Phase 7 and selection Phase 11. Phases 4
+and 5 compute cross-validation metrics only, and the ``test_*`` columns are
+``NaN`` with ``test_evaluated=False``. :func:`evaluate_on_test` exists but is
+called by nothing in either phase.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ import pandas as pd
 import sdp
 from sdp.config import (
     CV_N_SPLITS,
+    EXPERIMENTS_DIR,
     MODEL_RESULTS_CSV,
     PRIMARY_METRIC,
     RANDOM_SEED,
@@ -56,29 +61,38 @@ from sdp.models import (
 )
 from sdp.policy import (
     METHODOLOGY_FROZEN_ON,
+    THRESHOLD_FIXED,
+    THRESHOLD_POLICIES,
     validate_policy,
+    validate_threshold_policy,
 )
 from sdp.splits import DatasetSplit, cv_scheme_description, make_cv, make_split
+from sdp.thresholds import apply_threshold, realised_positive_rate, select_threshold
 
-#: Feature configuration for Phase 4. Feature selection is Phase 8; recording the
-#: value now means those rows are distinguishable from these without a schema
-#: change.
+#: Feature configuration for Phases 4-5. Feature selection is Phase 8.
 FEATURE_CONFIG_ALL: str = "all_21_features"
+
+#: Where out-of-fold predictions are persisted. These are the substrate for every
+#: Phase 5 statistic and are reusable by Phases 6-11 without refitting.
+OOF_DIR: Path = EXPERIMENTS_DIR / "oof"
 
 
 @dataclass
 class ExperimentRecord:
-    """One row of the results table.
-
-    The first five fields are positional and have no defaults, so an incomplete
-    record cannot be constructed at all.
-    """
+    """One row of the results table."""
 
     dataset: str
     duplicate_policy: str
     model: str
     balancing: str
     feature_config: str
+
+    # --- Decision 8 -------------------------------------------------------
+    threshold_policy: str = THRESHOLD_FIXED
+    threshold_value_mean: float = float("nan")
+    threshold_value_std: float = float("nan")
+    realised_positive_rate_mean: float = float("nan")
+    inner_cv_scheme: str = ""
 
     # --- provenance -------------------------------------------------------
     random_seed: int = RANDOM_SEED
@@ -101,7 +115,7 @@ class ExperimentRecord:
     defect_rate_test: float = float("nan")
     test_size: float = float("nan")
 
-    # --- train/test contamination (Decisions 1 and 2 made this measurable) --
+    # --- train/test contamination -----------------------------------------
     n_test_with_train_twin: int = 0
     n_test_twin_same_label: int = 0
     n_test_twin_conflicting_label: int = 0
@@ -119,11 +133,11 @@ class ExperimentRecord:
     error: str = ""
     test_evaluated: bool = False
 
-    #: cv_<metric>_mean / cv_<metric>_std, and test_<metric> when unsealed.
     metrics: dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         validate_policy(self.duplicate_policy)
+        validate_threshold_policy(self.threshold_policy)
         if self.model not in MODEL_REGISTRY:
             raise KeyError(
                 f"Unknown model {self.model!r}; registered: {sorted(MODEL_REGISTRY)}"
@@ -132,7 +146,6 @@ class ExperimentRecord:
             raise ValueError("dataset must be recorded on every result row")
 
     def to_row(self) -> dict[str, object]:
-        """Flatten to a single CSV row."""
         row = {f.name: getattr(self, f.name) for f in fields(self)
                if f.name != "metrics"}
         row.update(self.metrics)
@@ -142,11 +155,10 @@ class ExperimentRecord:
 # ---------------------------------------------------------------------------
 # Results table
 # ---------------------------------------------------------------------------
-#: Columns that must be present and non-null on every row.
 REQUIRED_COLUMNS: tuple[str, ...] = (
     "dataset", "duplicate_policy", "model", "balancing", "feature_config",
-    "random_seed", "cv_scheme", "preprocessing", "primary_metric",
-    "n_train", "n_test", "n_defective_train", "n_defective_test",
+    "threshold_policy", "random_seed", "cv_scheme", "preprocessing",
+    "primary_metric", "n_train", "n_test", "n_defective_train", "n_defective_test",
 )
 
 
@@ -169,25 +181,56 @@ def validate_results_frame(frame: pd.DataFrame) -> None:
         raise ValueError(
             f"results table contains unknown duplicate_policy values: {unknown}"
         )
+    unknown_threshold = sorted(set(frame["threshold_policy"]) - set(THRESHOLD_POLICIES))
+    if unknown_threshold:
+        raise ValueError(
+            f"results table contains unknown threshold_policy values: "
+            f"{unknown_threshold}"
+        )
 
 
-def write_results(records: list[ExperimentRecord], path: Path = MODEL_RESULTS_CSV) -> Path:
+def write_results(records: list[ExperimentRecord],
+                  path: Path = MODEL_RESULTS_CSV) -> Path:
     """Write the results table, validating the schema first."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     frame = pd.DataFrame([r.to_row() for r in records])
     validate_results_frame(frame)
 
-    # Stable column order: identity, then provenance, then metrics.
     leading = [f.name for f in fields(ExperimentRecord) if f.name != "metrics"]
     metric_columns = [c for c in frame.columns if c not in leading]
     frame = frame[leading + sorted(metric_columns)]
-
     frame.to_csv(path, index=False, lineterminator="\n")
     return path
 
 
 # ---------------------------------------------------------------------------
-# Running one configuration
+# Out-of-fold predictions
+# ---------------------------------------------------------------------------
+def oof_path(dataset: str, duplicate_policy: str, model: str) -> Path:
+    """One file per (dataset, duplicate policy, model)."""
+    return OOF_DIR / f"{dataset}__{duplicate_policy}__{model}.csv"
+
+
+def write_oof(frame: pd.DataFrame, dataset: str, duplicate_policy: str,
+              model: str) -> Path:
+    """Persist out-of-fold scores. These come from the TRAINING portion only."""
+    OOF_DIR.mkdir(parents=True, exist_ok=True)
+    path = oof_path(dataset, duplicate_policy, model)
+    frame.to_csv(path, index=False, lineterminator="\n")
+    return path
+
+
+def read_oof(dataset: str, duplicate_policy: str, model: str) -> pd.DataFrame:
+    path = oof_path(dataset, duplicate_policy, model)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} not found. Run: python scripts/05_run_thresholded_experiments.py"
+        )
+    return pd.read_csv(path)
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: flat cross-validation at a fixed threshold
 # ---------------------------------------------------------------------------
 def cross_validate_model(
     split: DatasetSplit,
@@ -197,31 +240,18 @@ def cross_validate_model(
     seed: int = RANDOM_SEED,
     n_splits: int = CV_N_SPLITS,
 ) -> tuple[dict[str, float], float, float]:
-    """Run stratified K-fold CV on the TRAINING portion only.
-
-    Folds are evaluated manually rather than through ``cross_validate`` because
-    the metric set needs both hard predictions and continuous scores from the
-    same fitted estimator, and because a per-fold failure should be visible
-    rather than swallowed.
-
-    The pipeline is rebuilt for every fold, so no state survives from one fold to
-    the next. Only ``X_train``/``y_train`` are ever touched here; the test set is
-    not referenced.
-    """
+    """Stratified K-fold CV on the TRAINING portion only, threshold fixed at 0.5."""
     cv = make_cv(seed=seed, n_splits=n_splits)
-    X = split.X_train
-    y = split.y_train
+    X, y = split.X_train, split.y_train
 
     fold_metrics: list[dict[str, float]] = []
-    fit_seconds = 0.0
-    score_seconds = 0.0
+    fit_seconds = score_seconds = 0.0
 
     for train_index, validation_index in cv.split(X, y):
         X_fit, y_fit = X.iloc[train_index], y.iloc[train_index]
         X_validate, y_validate = X.iloc[validation_index], y.iloc[validation_index]
 
         pipeline = build_pipeline(model, balancing=balancing, seed=seed)
-
         started = time.perf_counter()
         pipeline.fit(X_fit, y_fit)
         fit_seconds += time.perf_counter() - started
@@ -236,26 +266,156 @@ def cross_validate_model(
     return aggregate_fold_metrics(fold_metrics), fit_seconds, score_seconds
 
 
+# ---------------------------------------------------------------------------
+# Phase 5: nested cross-validation with in-fold threshold selection
+# ---------------------------------------------------------------------------
+def nested_cross_validate(
+    split: DatasetSplit,
+    model: str,
+    *,
+    balancing: str = BALANCING_NONE,
+    seed: int = RANDOM_SEED,
+    n_splits: int = CV_N_SPLITS,
+    threshold_policies: tuple[str, ...] = THRESHOLD_POLICIES,
+) -> tuple[dict[str, dict[str, float]], pd.DataFrame, dict[str, list[float]],
+           dict[str, list[float]], float, float]:
+    """Outer CV for evaluation, inner CV for threshold selection.
+
+    For each **outer** fold:
+
+    1. Run an inner ``StratifiedKFold`` over the outer *training* rows, collecting
+       inner out-of-fold scores. This costs ``n_splits`` extra fits per outer
+       fold and is what makes the threshold selection unbiased.
+    2. Choose a threshold per policy from those inner scores alone.
+    3. Fit the pipeline on the whole outer training fold - identical to what
+       Phase 4 did - and score the outer validation fold.
+    4. Apply each threshold to the outer validation scores.
+
+    The outer validation fold contributes nothing to the threshold, and the
+    sealed test set is never referenced.
+
+    Because step 3 reproduces the Phase 4 fit exactly (same folds, same seed,
+    same pipeline), the threshold-free metrics computed here must equal Phase 4's
+    to floating-point equality. That is asserted as a regression test.
+
+    Returns
+    -------
+    (metrics_by_policy, oof_frame, thresholds_by_policy, positive_rates_by_policy,
+     fit_seconds, score_seconds)
+    """
+    outer_cv = make_cv(seed=seed, n_splits=n_splits)
+    X, y = split.X_train, split.y_train
+
+    fold_metrics: dict[str, list[dict[str, float]]] = {p: [] for p in threshold_policies}
+    thresholds: dict[str, list[float]] = {p: [] for p in threshold_policies}
+    positive_rates: dict[str, list[float]] = {p: [] for p in threshold_policies}
+    oof_rows: list[pd.DataFrame] = []
+    fit_seconds = score_seconds = 0.0
+
+    for fold_number, (train_index, validation_index) in enumerate(
+            outer_cv.split(X, y)):
+        X_outer, y_outer = X.iloc[train_index], y.iloc[train_index]
+        X_validate = X.iloc[validation_index]
+        y_validate = y.iloc[validation_index]
+
+        # --- 1. inner CV over the outer TRAINING rows only -----------------
+        inner_cv = make_cv(seed=seed + 1, n_splits=n_splits)
+        inner_scores = np.full(len(X_outer), np.nan)
+        for inner_train, inner_validate in inner_cv.split(X_outer, y_outer):
+            inner_pipeline = build_pipeline(model, balancing=balancing, seed=seed)
+            started = time.perf_counter()
+            inner_pipeline.fit(X_outer.iloc[inner_train], y_outer.iloc[inner_train])
+            fit_seconds += time.perf_counter() - started
+            scores = positive_scores(inner_pipeline, X_outer.iloc[inner_validate])
+            if scores is not None:
+                inner_scores[inner_validate] = scores
+
+        # --- 2. thresholds, from inner scores alone ------------------------
+        fold_thresholds = {
+            policy: select_threshold(y_outer.to_numpy(), inner_scores, policy)
+            for policy in threshold_policies
+        }
+
+        # --- 3. the Phase 4 fit, unchanged ---------------------------------
+        pipeline = build_pipeline(model, balancing=balancing, seed=seed)
+        started = time.perf_counter()
+        pipeline.fit(X_outer, y_outer)
+        fit_seconds += time.perf_counter() - started
+
+        started = time.perf_counter()
+        outer_scores = positive_scores(pipeline, X_validate)
+        score_seconds += time.perf_counter() - started
+
+        oof_rows.append(pd.DataFrame({
+            "row_index": validation_index,
+            "outer_fold": fold_number,
+            "y_true": y_validate.to_numpy(),
+            "score": outer_scores if outer_scores is not None
+            else np.full(len(validation_index), np.nan),
+        }))
+
+        # --- 4. apply each threshold to the outer validation fold ----------
+        for policy in threshold_policies:
+            threshold = fold_thresholds[policy]
+            y_pred = (apply_threshold(outer_scores, threshold)
+                      if outer_scores is not None else pipeline.predict(X_validate))
+            fold_metrics[policy].append(
+                compute_metrics(y_validate, y_pred, outer_scores))
+            thresholds[policy].append(threshold)
+            positive_rates[policy].append(
+                realised_positive_rate(outer_scores, threshold)
+                if outer_scores is not None else float("nan"))
+
+    metrics_by_policy = {
+        policy: aggregate_fold_metrics(folds)
+        for policy, folds in fold_metrics.items()
+    }
+    oof_frame = pd.concat(oof_rows, ignore_index=True).sort_values("row_index")
+    return (metrics_by_policy, oof_frame.reset_index(drop=True), thresholds,
+            positive_rates, fit_seconds, score_seconds)
+
+
 def evaluate_on_test(
     split: DatasetSplit,
     model: str,
     *,
     balancing: str = BALANCING_NONE,
     seed: int = RANDOM_SEED,
+    threshold: float = 0.5,
 ) -> dict[str, float]:
     """Fit on the full training portion and score the sealed test set ONCE.
 
-    Deliberately not called by the Phase 4 grid. The protocol permits this only
-    for a model already selected on cross-validation evidence, which cannot
-    happen before Phase 11. It exists now so the selection phase does not have to
-    invent a new code path under time pressure.
+    Deliberately not called by Phase 4 or Phase 5. The protocol permits this only
+    for a model already selected on cross-validation evidence, with a threshold
+    already frozen - which cannot happen before Phase 11.
     """
     pipeline = build_pipeline(model, balancing=balancing, seed=seed)
     pipeline.fit(split.X_train, split.y_train)
-    y_pred = pipeline.predict(split.X_test)
     y_score = positive_scores(pipeline, split.X_test)
+    y_pred = (apply_threshold(y_score, threshold) if y_score is not None
+              else pipeline.predict(split.X_test))
     return {f"test_{k}": v
             for k, v in compute_metrics(split.y_test, y_pred, y_score).items()}
+
+
+# ---------------------------------------------------------------------------
+# Driving one cell of the grid
+# ---------------------------------------------------------------------------
+def _blank_record(dataset, duplicate_policy, model, balancing, feature_config,
+                  threshold_policy, seed, split, timestamp) -> ExperimentRecord:
+    return ExperimentRecord(
+        dataset=dataset,
+        duplicate_policy=duplicate_policy,
+        model=model,
+        balancing=balancing,
+        feature_config=feature_config,
+        threshold_policy=threshold_policy,
+        random_seed=seed,
+        cv_scheme=cv_scheme_description(seed=seed),
+        preprocessing=preprocessing_description(model, balancing),
+        timestamp_utc=timestamp,
+        **split.summary_fields(),
+    )
 
 
 def run_configuration(
@@ -268,30 +428,22 @@ def run_configuration(
     seed: int = RANDOM_SEED,
     split: DatasetSplit | None = None,
 ) -> ExperimentRecord:
-    """Evaluate one cell of the experiment grid. Never touches the test set."""
+    """Phase 4 behaviour: flat CV at the fixed 0.5 threshold."""
     from sdp.logging_utils import utc_timestamp
 
     started = time.perf_counter()
     if split is None:
         split = make_split(dataset, duplicate_policy, seed=seed)
 
-    record = ExperimentRecord(
-        dataset=dataset,
-        duplicate_policy=duplicate_policy,
-        model=model,
-        balancing=balancing,
-        feature_config=feature_config,
-        random_seed=seed,
-        cv_scheme=cv_scheme_description(seed=seed),
-        preprocessing=preprocessing_description(model, balancing),
-        timestamp_utc=utc_timestamp(),
-        **split.summary_fields(),
-    )
+    record = _blank_record(dataset, duplicate_policy, model, balancing,
+                           feature_config, THRESHOLD_FIXED, seed, split,
+                           utc_timestamp())
+    record.threshold_value_mean = 0.5
+    record.threshold_value_std = 0.0
 
     try:
         metrics, fit_seconds, score_seconds = cross_validate_model(
-            split, model, balancing=balancing, seed=seed
-        )
+            split, model, balancing=balancing, seed=seed)
         record.metrics = metrics
         record.fit_time_sec = fit_seconds
         record.score_time_sec = score_seconds
@@ -302,11 +454,79 @@ def run_configuration(
                           for name in METRIC_NAMES for stat in ("mean", "std")}
         record.metrics["cv_n_folds"] = float("nan")
 
-    # Placeholder test columns: the schema is stable whether or not the test set
-    # has been unsealed, so Phase 11 adds numbers rather than columns.
     record.metrics.update({f"test_{name}": float("nan") for name in METRIC_NAMES})
     record.total_time_sec = time.perf_counter() - started
     return record
+
+
+def run_configuration_nested(
+    dataset: str,
+    duplicate_policy: str,
+    model: str,
+    *,
+    balancing: str = BALANCING_NONE,
+    feature_config: str = FEATURE_CONFIG_ALL,
+    seed: int = RANDOM_SEED,
+    split: DatasetSplit | None = None,
+    threshold_policies: tuple[str, ...] = THRESHOLD_POLICIES,
+    persist_oof: bool = True,
+) -> list[ExperimentRecord]:
+    """Phase 5: one record per threshold policy, plus persisted OOF scores.
+
+    All records for a cell share identical threshold-free metrics (AP, ROC-AUC),
+    because those depend only on the outer fit, which is common to them.
+    """
+    from sdp.logging_utils import utc_timestamp
+
+    started = time.perf_counter()
+    if split is None:
+        split = make_split(dataset, duplicate_policy, seed=seed)
+    timestamp = utc_timestamp()
+
+    try:
+        (metrics_by_policy, oof_frame, thresholds, positive_rates,
+         fit_seconds, score_seconds) = nested_cross_validate(
+            split, model, balancing=balancing, seed=seed,
+            threshold_policies=threshold_policies)
+        failure = None
+    except Exception as exc:  # noqa: BLE001
+        metrics_by_policy = thresholds = positive_rates = {}
+        oof_frame = pd.DataFrame(columns=["row_index", "outer_fold", "y_true",
+                                          "score"])
+        fit_seconds = score_seconds = float("nan")
+        failure = f"{type(exc).__name__}: {exc}"
+
+    if persist_oof and failure is None:
+        write_oof(oof_frame, dataset, duplicate_policy, model)
+
+    elapsed = time.perf_counter() - started
+    records: list[ExperimentRecord] = []
+    for policy in threshold_policies:
+        record = _blank_record(dataset, duplicate_policy, model, balancing,
+                               feature_config, policy, seed, split, timestamp)
+        record.inner_cv_scheme = cv_scheme_description(seed=seed + 1)
+        record.fit_time_sec = fit_seconds
+        record.score_time_sec = score_seconds
+        record.total_time_sec = elapsed
+
+        if failure is not None:
+            record.status = "failed"
+            record.error = failure
+            record.metrics = {f"cv_{name}_{stat}": float("nan")
+                              for name in METRIC_NAMES for stat in ("mean", "std")}
+            record.metrics["cv_n_folds"] = float("nan")
+        else:
+            record.metrics = dict(metrics_by_policy[policy])
+            values = np.array(thresholds[policy], dtype="float64")
+            record.threshold_value_mean = float(np.nanmean(values))
+            record.threshold_value_std = float(np.nanstd(values))
+            record.realised_positive_rate_mean = float(
+                np.nanmean(positive_rates[policy]))
+
+        record.metrics.update({f"test_{name}": float("nan") for name in METRIC_NAMES})
+        records.append(record)
+
+    return records
 
 
 def primary_score(record: ExperimentRecord) -> float:

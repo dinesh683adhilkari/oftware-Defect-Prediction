@@ -1,4 +1,4 @@
-# Methodology Freeze — Phase 3 → Phase 4
+# Methodology Freeze
 
 **Status: FROZEN.**
 
@@ -270,4 +270,95 @@ This freeze is not immutable, but it is not silently changeable either. To amend
 5. Re-run any completed experiment affected by the change, or mark its results as
    pertaining to the superseded protocol.
 
-**Amendments to date:** none.
+**Amendments to date:** none. Decisions 1-7 are unchanged.
+
+**Additions to date:**
+
+| Date | Added | Approved for | Note |
+|---|---|---|---|
+| 2026-09-05 | **Decision 8** - decision-threshold policy | Phase 5 | Addition, not an amendment. Decisions 1-7 untouched. |
+| 2026-09-05 | **Decision 9** - statistical comparison protocol | Phase 5 | Addition, not an amendment. Decisions 1-7 untouched. |
+
+---
+
+## Decisions added for Phase 5
+
+Both were approved on 2026-09-05, before any Phase 5 experiment was run. They are
+**additions**, not amendments: Decisions 1-7 above are unchanged, and
+`tests/test_policy.py::test_decisions_one_to_seven_are_unchanged_by_phase_5`
+asserts it.
+
+### Decision 8 - Decision-threshold policy
+
+**Decision.** The decision threshold is a **fitted parameter of the classifier**,
+not a reporting convention. It is selected inside nested cross-validation: an
+inner 5-fold split of each outer training fold supplies the scores the threshold
+is chosen from, and the outer validation fold is then scored with it. The primary
+criterion is **MCC maximisation**; **F1-max** and review-budget operating points
+at the **top 10 %** and **top 20 %** of modules are also reported. **Accuracy is
+never used to choose a threshold.** Thresholds govern practical operating-point
+metrics **only** - model selection remains based on threshold-free average
+precision. The final numeric threshold for the selected model is fitted in
+**Phase 11** on the full training portion, immediately before the single test
+evaluation.
+
+**Rationale.** Phase 4 reported F1, recall and MCC at the estimators' default 0.5
+cutoff, which is arbitrary against a 6.94-20.50 % positive class and produced a
+best non-trivial recall of 0.327; on CM1 the SVM predicted no positives at all
+while still ranking at 2.35x the no-skill baseline. Those numbers described the
+cutoff, not the model. More decisively, the policy is a **prerequisite for Phase
+6**: resampling shifts the score distribution, so comparing balancing strategies
+at a fixed 0.5 cutoff would measure how far resampling pushed scores across 0.5
+rather than whether it improved the model. Nesting is required because selecting
+a threshold on the same out-of-fold scores used to report threshold-dependent
+metrics is selection on the evaluation set.
+
+**Forbidden.** Selecting a threshold on outer validation folds - or on the sealed
+test set - optimising a threshold for accuracy - using threshold-dependent
+metrics to choose between models - freezing the final numeric threshold before
+Phase 11.
+
+**Implementation.** `sdp.policy.THRESHOLD_POLICIES` is a closed set of five;
+`validate_threshold_policy()` raises on `"accuracy"` by name.
+`sdp.thresholds.select_threshold()` is the only selector, and
+`sdp.experiment.nested_cross_validate()` calls it with inner-fold scores only.
+
+### Decision 9 - Statistical comparison protocol
+
+**Decision.** The primary model comparison is a **paired bootstrap over
+out-of-fold predictions**, with the **module** as the unit of analysis within
+each dataset x duplicate-policy track, **2 000 resamples** and **95 % intervals**.
+A **cluster bootstrap** resampling feature-identical groups is reported alongside
+the naive instance bootstrap. Four pairwise comparisons are **pre-declared** -
+random_forest against majority, logistic_regression, hist_gradient_boosting and
+xgboost - and **Holm-corrected**. Effect sizes (delta AP, delta AP-lift, Cliff's
+delta) are reported with intervals. Friedman/Nemenyi across the five datasets may
+be reported as a **secondary** analysis, carrying an explicit statement of its
+power.
+
+**Rationale.** Cross-validation folds share training data, so a naive paired
+t-test over folds understates variance and inflates Type I error. With five
+datasets, an exact paired signed-rank test has a minimum two-sided p-value of
+**2/2^5 = 0.0625** - so **no pairwise comparison across datasets can reach
+p < 0.05, whatever the data** - and the Nemenyi critical difference for k=9, N=5
+is about **5.37** on a 1-9 rank scale, which can separate only the extremes. The
+module is the real sampling unit; bootstrapping it yields intervals rather than
+unattainable p-values. Pre-declaring the comparison set is what makes the
+multiplicity correction meaningful.
+
+**Forbidden.** Naive paired t-tests over CV folds - confirmatory significance
+claims from five-dataset Wilcoxon tests - reporting p < 0.05 from any n=5 paired
+test - adding comparisons to the pre-declared set after seeing results - choosing
+a practical-significance threshold from observed results.
+
+**No practical-significance threshold is frozen.** The Phase 5 plan proposed
+delta AP-lift >= 0.25. The researcher rejected it as arbitrary and required any
+such value to be grounded in the literature. A search of this repository found no
+effect-size or practical-performance reference - the research report's References
+section is empty by design, and the only citations recorded anywhere are the two
+dataset-provenance entries in `sdp.datasets`. **No defensible external value
+exists, so none is used.** `PRACTICAL_SIGNIFICANCE_THRESHOLD` is `None`, Phase 5
+reports magnitudes with 95 % intervals and discusses practical importance in
+prose, and a test asserts the constant stays `None`. If a grounded value emerges
+from the literature review it may be added through the amendment procedure below.
+

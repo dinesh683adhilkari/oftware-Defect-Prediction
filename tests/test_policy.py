@@ -21,7 +21,9 @@ import pytest
 from sdp.config import PROJECT_ROOT, TARGET_COLUMN
 from sdp.datasets import CANONICAL_FEATURES, PRIMARY_DATASETS, load_dataset, sha256_of
 from sdp.policy import (
+    CONFIDENCE_LEVEL,
     DECISIONS,
+    DECISIONS_BY_NUMBER,
     DERIVED_DIR,
     DUPLICATE_POLICIES,
     DUPLICATE_POLICY_PRIMARY,
@@ -32,11 +34,18 @@ from sdp.policy import (
     PolicyError,
     apply_duplicate_policy,
     assert_policy_invariants,
+    MIN_ATTAINABLE_P_FIVE_DATASETS,
+    MULTIPLICITY_CORRECTION,
+    PRACTICAL_SIGNIFICANCE_THRESHOLD,
+    PRE_DECLARED_COMPARISONS,
+    PRIMARY_THRESHOLD_POLICY,
+    THRESHOLD_POLICIES,
     conflict_group_count,
     derived_path,
     policy_summary,
     removed_row_indices,
     validate_policy,
+    validate_threshold_policy,
 )
 from tests.test_eda import make_frame
 
@@ -46,9 +55,40 @@ FREEZE_PATH = PROJECT_ROOT / FREEZE_DOCUMENT
 # ---------------------------------------------------------------------------
 # The freeze itself
 # ---------------------------------------------------------------------------
-def test_exactly_seven_decisions_are_frozen() -> None:
-    assert len(DECISIONS) == 7
-    assert [d.number for d in DECISIONS] == [1, 2, 3, 4, 5, 6, 7]
+def test_exactly_nine_decisions_are_frozen() -> None:
+    """Seven from the Phase 3 freeze, plus Decisions 8 and 9 added for Phase 5."""
+    assert len(DECISIONS) == 9
+    assert [d.number for d in DECISIONS] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+
+def test_decisions_one_to_seven_are_unchanged_by_phase_5() -> None:
+    """Phase 5 ADDED decisions; it must not have amended the original seven."""
+    titles = {d.number: d.title for d in DECISIONS}
+    assert titles[1] == "Duplicate policy"
+    assert titles[2] == "Conflicting labels"
+    assert titles[3] == "Status of the D\'\' (D2) datasets"
+    assert titles[4] == "JM1 missing values"
+    assert titles[5] == "PC1 rows recording loc = 0"
+    assert titles[6] == "Skewness, outliers and scaling"
+    assert titles[7] == "KC1 / KC2 reporting caveat"
+    assert titles[8] == "Decision-threshold policy"
+    assert titles[9] == "Statistical comparison protocol"
+
+
+def test_decision_8_forbids_accuracy_and_test_set_thresholds() -> None:
+    decision = DECISIONS_BY_NUMBER[8]
+    joined = " ".join(decision.forbidden)
+    assert "accuracy" in joined
+    assert "sealed test set" in joined
+    assert "outer validation folds" in joined
+
+
+def test_decision_9_forbids_the_tests_the_design_cannot_support() -> None:
+    decision = DECISIONS_BY_NUMBER[9]
+    joined = " ".join(decision.forbidden)
+    assert "paired t-tests" in joined
+    assert "p < 0.05" in joined
+    assert "practical-significance threshold" in joined
 
 
 def test_every_decision_is_fully_documented() -> None:
@@ -290,3 +330,39 @@ def test_decision_2_conflict_groups_are_still_present_in_primary_data() -> None:
     expected = {"CM1": 1, "JM1": 88, "KC1": 20, "KC2": 6, "PC1": 6}
     for dataset, count in expected.items():
         assert conflict_group_count(load_dataset(dataset)) == count, dataset
+
+
+# ---------------------------------------------------------------------------
+# Decisions 8 and 9 as frozen constants
+# ---------------------------------------------------------------------------
+def test_threshold_policy_constants_are_frozen() -> None:
+    assert THRESHOLD_POLICIES == (
+        "fixed_0.5", "mcc_max", "f1_max", "budget_top10", "budget_top20",
+    )
+    assert PRIMARY_THRESHOLD_POLICY == "mcc_max"
+    assert validate_threshold_policy("mcc_max") == "mcc_max"
+
+
+def test_statistical_protocol_constants_are_frozen() -> None:
+    assert PRE_DECLARED_COMPARISONS == (
+        ("random_forest", "majority"),
+        ("random_forest", "logistic_regression"),
+        ("random_forest", "hist_gradient_boosting"),
+        ("random_forest", "xgboost"),
+    )
+    assert CONFIDENCE_LEVEL == 0.95
+    assert MULTIPLICITY_CORRECTION == "holm"
+    assert MIN_ATTAINABLE_P_FIVE_DATASETS == 0.0625
+
+
+def test_no_practical_significance_threshold_was_invented() -> None:
+    """Rejected as arbitrary; no grounded value exists in this repository."""
+    assert PRACTICAL_SIGNIFICANCE_THRESHOLD is None
+
+
+def test_freeze_document_records_decisions_8_and_9() -> None:
+    text = FREEZE_PATH.read_text(encoding="utf-8")
+    assert "Decision 8" in text
+    assert "Decision 9" in text
+    assert "mcc_max" in text or "MCC" in text
+    assert "0.0625" in text

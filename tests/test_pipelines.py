@@ -269,6 +269,7 @@ def test_results_table_rejects_rows_without_a_policy() -> None:
     frame = pd.DataFrame([{
         "dataset": "CM1", "duplicate_policy": None, "model": "decision_tree",
         "balancing": "none", "feature_config": "all_21_features",
+        "threshold_policy": "fixed_0.5",
         "random_seed": 42, "cv_scheme": "x", "preprocessing": "y",
         "primary_metric": "average_precision", "n_train": 1, "n_test": 1,
         "n_defective_train": 1, "n_defective_test": 1,

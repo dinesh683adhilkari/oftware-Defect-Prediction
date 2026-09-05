@@ -235,6 +235,80 @@ DECISIONS: tuple[Decision, ...] = (
         ),
         evidence="phase3_eda_report.md sections 3, 4 and 11",
     ),
+    Decision(
+        number=8,
+        title="Decision-threshold policy",
+        decision=(
+            "The decision threshold is a FITTED PARAMETER of the classifier, not "
+            "a reporting convention. It is selected inside nested cross-validation: "
+            "an inner 5-fold split of each outer training fold supplies the scores "
+            "the threshold is chosen from, and the outer validation fold is then "
+            "scored with it. The primary criterion is MCC maximisation; F1-max and "
+            "review-budget operating points at the top 10 percent and top 20 "
+            "percent of modules are also reported. Accuracy is never used to choose "
+            "a threshold. Thresholds govern practical operating-point metrics ONLY "
+            "- model selection remains based on threshold-free average precision. "
+            "The final numeric threshold for the selected model is fitted in Phase "
+            "11 on the full training portion, immediately before the single test "
+            "evaluation."
+        ),
+        rationale=(
+            "Phase 4 reported F1, recall and MCC at the default 0.5 cutoff, which "
+            "is arbitrary against a 6.94-20.50 percent positive class and produced "
+            "a best non-trivial recall of 0.327. More decisively, the policy is a "
+            "prerequisite for Phase 6: resampling shifts the score distribution, so "
+            "comparing balancing strategies at a fixed 0.5 cutoff would measure how "
+            "far resampling pushed scores across 0.5 rather than whether it "
+            "improved the model. Nesting is required because selecting a threshold "
+            "on the same out-of-fold scores used to report threshold-dependent "
+            "metrics is selection on the evaluation set."
+        ),
+        forbidden=(
+            "selecting a threshold on outer validation folds",
+            "selecting a threshold on the sealed test set",
+            "optimising a threshold for accuracy",
+            "using threshold-dependent metrics to choose between models",
+            "freezing the final numeric threshold before Phase 11",
+        ),
+        evidence="phase4_modelling_report.md sections 4.4, 4.5 and 7.1",
+    ),
+    Decision(
+        number=9,
+        title="Statistical comparison protocol",
+        decision=(
+            "The primary model comparison is a PAIRED BOOTSTRAP over out-of-fold "
+            "predictions, with the module as the unit of analysis within each "
+            "dataset x duplicate-policy track, 2000 resamples and 95 percent "
+            "intervals. A CLUSTER bootstrap resampling feature-identical groups is "
+            "reported alongside the naive instance bootstrap, because duplicate "
+            "rows make instances non-independent. Four pairwise comparisons are "
+            "pre-declared - random_forest against majority, logistic_regression, "
+            "hist_gradient_boosting and xgboost - and Holm-corrected. Effect sizes "
+            "(delta AP, delta AP lift, Cliff delta) are reported with intervals. "
+            "Friedman/Nemenyi across the five datasets may be reported as a "
+            "SECONDARY analysis, carrying an explicit statement of its power."
+        ),
+        rationale=(
+            "Cross-validation folds share training data, so a naive paired t-test "
+            "over folds understates variance and inflates Type I error. With five "
+            "datasets, an exact paired Wilcoxon signed-rank test has a minimum "
+            "two-sided p-value of 2/2^5 = 0.0625, so NO pairwise comparison across "
+            "datasets can reach p < 0.05 whatever the data; and the Nemenyi "
+            "critical difference for k=9, N=5 is about 5.37 on a 1-9 rank scale, "
+            "which can separate only the extremes. The module is the real sampling "
+            "unit, and bootstrapping it yields intervals rather than unattainable "
+            "p-values. Pre-declaring the comparison set is what makes the "
+            "multiplicity correction meaningful."
+        ),
+        forbidden=(
+            "naive paired t-tests over cross-validation folds",
+            "confirmatory significance claims from five-dataset Wilcoxon tests",
+            "reporting p < 0.05 from any n=5 paired test",
+            "adding comparisons to the pre-declared set after seeing results",
+            "choosing a practical-significance threshold from observed results",
+        ),
+        evidence="phase5 plan sections 4.1-4.4; phase4_modelling_report.md section 7.3",
+    ),
 )
 
 DECISIONS_BY_NUMBER: dict[int, Decision] = {d.number: d for d in DECISIONS}
@@ -369,6 +443,87 @@ def assert_policy_invariants(before: pd.DataFrame, after: pd.DataFrame,
             f"{actually_removed} rows, but exactly {expected_removed} exact "
             "duplicates exist. Near-duplicates and conflicts must be retained."
         )
+
+
+# ---------------------------------------------------------------------------
+# Decision 8, operationalised
+# ---------------------------------------------------------------------------
+#: Threshold-selection criteria. "fixed_0.5" is retained so that Phase 4 rows
+#: remain describable in the same schema.
+THRESHOLD_FIXED: str = "fixed_0.5"
+THRESHOLD_MCC_MAX: str = "mcc_max"
+THRESHOLD_F1_MAX: str = "f1_max"
+THRESHOLD_BUDGET_10: str = "budget_top10"
+THRESHOLD_BUDGET_20: str = "budget_top20"
+
+#: The closed set. Adding a criterion is a methodological change, not a code one.
+THRESHOLD_POLICIES: tuple[str, ...] = (
+    THRESHOLD_FIXED,
+    THRESHOLD_MCC_MAX,
+    THRESHOLD_F1_MAX,
+    THRESHOLD_BUDGET_10,
+    THRESHOLD_BUDGET_20,
+)
+
+#: The criterion that governs the primary operating point.
+PRIMARY_THRESHOLD_POLICY: str = THRESHOLD_MCC_MAX
+
+#: A criterion that may NEVER be used to choose a threshold (Decision 8).
+FORBIDDEN_THRESHOLD_CRITERION: str = "accuracy"
+
+
+# ---------------------------------------------------------------------------
+# Decision 9, operationalised
+# ---------------------------------------------------------------------------
+#: The four comparisons declared before any statistic was computed.
+PRE_DECLARED_COMPARISONS: tuple[tuple[str, str], ...] = (
+    ("random_forest", "majority"),
+    ("random_forest", "logistic_regression"),
+    ("random_forest", "hist_gradient_boosting"),
+    ("random_forest", "xgboost"),
+)
+
+#: Confidence level for every interval reported in Phase 5.
+CONFIDENCE_LEVEL: float = 0.95
+
+#: Multiple-comparison correction applied across the pre-declared set.
+MULTIPLICITY_CORRECTION: str = "holm"
+
+#: Smallest two-sided p-value an exact paired signed-rank test can return with
+#: five paired observations: 2 / 2**5. Recorded so the impossibility of reaching
+#: p < 0.05 across five datasets is a checkable constant rather than a footnote.
+MIN_ATTAINABLE_P_FIVE_DATASETS: float = 2 / 2 ** 5
+
+#: Deliberately NOT set.
+#:
+#: The Phase 5 plan proposed freezing a practical-significance threshold of
+#: delta AP-lift >= 0.25. The researcher rejected that value as arbitrary and
+#: required any such threshold to be grounded in the literature. A search of this
+#: repository found no effect-size or practical-performance reference: the
+#: research report References section is empty by design, and the only citations
+#: recorded anywhere are the two dataset-provenance entries in sdp.datasets. No
+#: defensible external value therefore exists, and inventing one - or reading one
+#: off the observed results - is forbidden by Decision 9.
+#:
+#: Phase 5 consequently reports the MAGNITUDE of every difference with a 95
+#: percent interval and discusses practical importance in prose, without a binary
+#: cutoff. If a grounded value emerges from the literature review, it may be
+#: added through the amendment procedure.
+PRACTICAL_SIGNIFICANCE_THRESHOLD: float | None = None
+
+
+def validate_threshold_policy(policy: str) -> str:
+    """Reject any threshold criterion outside the frozen set (Decision 8)."""
+    if policy == FORBIDDEN_THRESHOLD_CRITERION:
+        raise PolicyError(
+            "Decision 8 forbids optimising a decision threshold for accuracy."
+        )
+    if policy not in THRESHOLD_POLICIES:
+        raise PolicyError(
+            f"Unknown threshold policy {policy!r}. The frozen set is "
+            f"{THRESHOLD_POLICIES}."
+        )
+    return policy
 
 
 def assert_policies_match(source_policy: str, target_policy: str) -> None:
