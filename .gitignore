@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------------------
+# Virtual environments
+# ---------------------------------------------------------------------------
+.venv/
+venv/
+env/
+
+# ---------------------------------------------------------------------------
+# Data policy
+# ---------------------------------------------------------------------------
+# data/raw/      -> COMMITTED. The NASA MDP / PROMISE hosting sites are offline
+#                   and public mirrors differ from one another. Committing the
+#                   exact bytes we used, together with data/raw/MANIFEST.sha256,
+#                   is what makes this study independently verifiable.
+# data/interim/  -> IGNORED. Regenerable intermediate artefacts.
+# data/processed/-> IGNORED. Fully regenerable by running the preprocessing
+#                   stage; committing it would risk the committed copy silently
+#                   drifting out of sync with the code that produces it.
+data/interim/*
+data/processed/*
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+
+# ---------------------------------------------------------------------------
+# Generated artefacts
+# ---------------------------------------------------------------------------
+# Figures, logs and trained model binaries are all reproducible outputs of the
+# pipeline. Final selected models are force-added deliberately in Phase 11.
+reports/figures/*
+!reports/figures/.gitkeep
+reports/logs/*
+!reports/logs/.gitkeep
+models/*
+!models/.gitkeep
+
+# Experiment result tables ARE committed (experiments/results/*.csv) because
+# they are the evidential record behind the research report.
+
+# ---------------------------------------------------------------------------
+# Node / frontend (Phase 13)
+# ---------------------------------------------------------------------------
+node_modules/
+frontend/dist/
+frontend/build/
+.npm/
+
+# ---------------------------------------------------------------------------
+# OS / editor
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

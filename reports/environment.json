@@ -1,0 +1,147 @@
+{
+  "generated_at_utc": "2026-09-05T12:21:38Z",
+  "sdp_version": "0.1.0",
+  "project_root": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project",
+  "python": {
+    "version": "3.12.13",
+    "implementation": "CPython",
+    "executable": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\.venv\\Scripts\\python.exe"
+  },
+  "platform": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel"
+  },
+  "protocol": {
+    "random_seed": 42,
+    "test_size": 0.2,
+    "cv_n_splits": 5,
+    "primary_metric": "average_precision"
+  },
+  "packages": {
+    "numpy": {
+      "distribution": "numpy",
+      "import_name": "numpy",
+      "installed": true,
+      "version": "2.5.2"
+    },
+    "pandas": {
+      "distribution": "pandas",
+      "import_name": "pandas",
+      "installed": true,
+      "version": "3.0.5"
+    },
+    "scipy": {
+      "distribution": "scipy",
+      "import_name": "scipy",
+      "installed": true,
+      "version": "1.18.1"
+    },
+    "sklearn": {
+      "distribution": "scikit-learn",
+      "import_name": "sklearn",
+      "installed": true,
+      "version": "1.9.0"
+    },
+    "imblearn": {
+      "distribution": "imbalanced-learn",
+      "import_name": "imblearn",
+      "installed": true,
+      "version": "0.14.2"
+    },
+    "xgboost": {
+      "distribution": "xgboost",
+      "import_name": "xgboost",
+      "installed": true,
+      "version": "3.4.1"
+    },
+    "shap": {
+      "distribution": "shap",
+      "import_name": "shap",
+      "installed": true,
+      "version": "0.52.0"
+    },
+    "statsmodels": {
+      "distribution": "statsmodels",
+      "import_name": "statsmodels",
+      "installed": true,
+      "version": "0.15.0"
+    },
+    "matplotlib": {
+      "distribution": "matplotlib",
+      "import_name": "matplotlib",
+      "installed": true,
+      "version": "3.11.1"
+    },
+    "arff": {
+      "distribution": "liac-arff",
+      "import_name": "arff",
+      "installed": true,
+      "version": "2.5.0"
+    },
+    "joblib": {
+      "distribution": "joblib",
+      "import_name": "joblib",
+      "installed": true,
+      "version": "1.6.0"
+    },
+    "requests": {
+      "distribution": "requests",
+      "import_name": "requests",
+      "installed": true,
+      "version": "2.34.2"
+    },
+    "fastapi": {
+      "distribution": "fastapi",
+      "import_name": "fastapi",
+      "installed": true,
+      "version": "0.141.1"
+    },
+    "uvicorn": {
+      "distribution": "uvicorn",
+      "import_name": "uvicorn",
+      "installed": true,
+      "version": "0.52.4"
+    },
+    "pydantic": {
+      "distribution": "pydantic",
+      "import_name": "pydantic",
+      "installed": true,
+      "version": "2.13.5"
+    },
+    "pytest": {
+      "distribution": "pytest",
+      "import_name": "pytest",
+      "installed": true,
+      "version": "9.1.1"
+    },
+    "httpx": {
+      "distribution": "httpx",
+      "import_name": "httpx",
+      "installed": true,
+      "version": "0.28.1"
+    }
+  },
+  "missing_packages": [],
+  "determinism_check": {
+    "seed": 42,
+    "reproducible": true,
+    "draw": [
+      0.3745401188473625,
+      0.9507143064099162,
+      0.7319939418114051,
+      0.5986584841970366,
+      0.15601864044243652
+    ]
+  },
+  "directories": {
+    "data\\interim": true,
+    "data\\processed": true,
+    "reports\\figures": true,
+    "reports\\tables": true,
+    "reports\\logs": true,
+    "experiments\\results": true,
+    "models": true
+  }
+}
