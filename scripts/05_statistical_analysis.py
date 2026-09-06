@@ -35,7 +35,11 @@ from sdp.config import (
     ensure_directories,
 )
 from sdp.datasets import CANONICAL_FEATURES
-from sdp.experiment import read_oof, validate_results_frame
+from sdp.experiment import (
+    assert_single_threshold_scale,
+    read_oof,
+    validate_results_frame,
+)
 from sdp.logging_utils import get_logger
 from sdp.models import MODEL_ORDER
 from sdp.policy import (
@@ -314,9 +318,13 @@ def main() -> int:
                 len(results), results["threshold_policy"].nunique())
 
     # --- 1. thresholds ----------------------------------------------------
+    # threshold_scale travels with every row: threshold VALUES are comparable
+    # only within a scale (Correction 3). The SVM is scored through
+    # decision_function, so its thresholds are signed margins, not probabilities,
+    # and must never be averaged with the other models.
     thresholds = results[[
         "dataset", "duplicate_policy", "model", "threshold_policy",
-        "threshold_value_mean", "threshold_value_std",
+        "threshold_scale", "threshold_value_mean", "threshold_value_std",
         "realised_positive_rate_mean", "cv_mcc_mean", "cv_f1_mean",
         "cv_recall_mean", "cv_precision_mean",
     ]].copy()
@@ -443,6 +451,21 @@ def main() -> int:
 
     # --- console ------------------------------------------------------------
     primary_track = results[results["duplicate_policy"] == DUPLICATE_POLICY_PRIMARY]
+
+    # Cross-model summaries aggregate threshold-dependent PERFORMANCE only.
+    # Averaging the threshold values themselves would mix probability and
+    # decision-function scales - the defect that produced an impossible
+    # negative 'average threshold'. The guard is invoked here to record, in
+    # the log, that more than one scale is present and why values are not
+    # aggregated.
+    try:
+        assert_single_threshold_scale(primary_track)
+        LOGGER.warning('Only one score scale present - unexpected for 9 models.')
+    except ValueError:
+        LOGGER.info('Score scales present: %s. Threshold VALUES are reported '
+                    'per model only; cross-model summaries aggregate '
+                    'threshold-dependent performance instead.',
+                    sorted(set(primary_track['threshold_scale'])))
     LOGGER.info("\n===== OPERATING POINT: mean over models, primary track =====\n%s",
                 primary_track.groupby("threshold_policy", observed=True)[
                     ["cv_recall_mean", "cv_precision_mean", "cv_f1_mean",
@@ -453,13 +476,20 @@ def main() -> int:
                 thresholds[(thresholds["model"] == "random_forest")
                            & (thresholds["duplicate_policy"]
                               == DUPLICATE_POLICY_PRIMARY)]
-                [["dataset", "threshold_policy", "threshold_value_mean",
-                  "threshold_value_std", "realised_positive_rate_mean",
-                  "cv_mcc_mean", "cv_recall_mean"]].round(4).to_string(index=False))
+                [["dataset", "threshold_policy", "threshold_scale",
+                  "threshold_value_mean", "threshold_value_std",
+                  "realised_positive_rate_mean", "cv_mcc_mean",
+                  "cv_recall_mean"]].round(4).to_string(index=False))
 
     ap_rows = bootstrap[(bootstrap["metric"] == "average_precision")
                         & (bootstrap["duplicate_policy"]
                            == DUPLICATE_POLICY_PRIMARY)]
+    LOGGER.info(
+        "\n===== THRESHOLD VALUES BY SCALE (never averaged across scales) =====\n%s",
+        thresholds[thresholds['threshold_policy'] == PRIMARY_THRESHOLD_POLICY]
+        .groupby(['threshold_scale', 'dataset'])['threshold_value_mean']
+        .agg(['min', 'max', 'mean', 'count']).round(4).to_string())
+
     LOGGER.info("\n===== CI WIDTH: naive vs cluster bootstrap (AP, primary) =====\n%s",
                 ap_rows.groupby("dataset")[
                     ["instance_width", "cluster_width", "n_instances",

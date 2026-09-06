@@ -94,6 +94,49 @@ def ap_lift_from_oof(oof: pd.DataFrame) -> float:
 
 
 # ---------------------------------------------------------------------------
+# Array-level statistics
+# ---------------------------------------------------------------------------
+# The bootstrap draws thousands of resamples. Rebuilding a DataFrame for each one
+# (``oof.iloc[index]``) dominated the runtime and stalled the first Phase 5
+# analysis run, so resampling indexes plain numpy arrays instead. The
+# DataFrame-level functions above remain the public interface; the dispatch table
+# below maps them to array equivalents, and anything not in it falls back to the
+# original (correct but slow) DataFrame path.
+def _ap_arrays(y: np.ndarray, score: np.ndarray) -> float:
+    from sklearn.metrics import average_precision_score
+
+    if len(np.unique(y)) < 2:
+        return float("nan")
+    return float(average_precision_score(y, score))
+
+
+def _ap_lift_arrays(y: np.ndarray, score: np.ndarray) -> float:
+    prevalence = float(y.mean())
+    if not prevalence:
+        return float("nan")
+    return _ap_arrays(y, score) / prevalence
+
+
+_ARRAY_STATISTIC = {
+    average_precision_from_oof: _ap_arrays,
+    ap_lift_from_oof: _ap_lift_arrays,
+}
+
+
+def _as_arrays(oof: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    return (oof["y_true"].to_numpy(dtype="int8"),
+            oof["score"].to_numpy(dtype="float64"))
+
+
+def _evaluate(statistic, oof, y, score, index):
+    """Apply a statistic to a resample, via the fast path where one exists."""
+    array_statistic = _ARRAY_STATISTIC.get(statistic)
+    if array_statistic is not None:
+        return array_statistic(y[index], score[index])
+    return statistic(oof.iloc[index])
+
+
+# ---------------------------------------------------------------------------
 # Bootstrap machinery
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
@@ -120,17 +163,48 @@ def _cluster_key(features: pd.DataFrame) -> np.ndarray:
     ).to_numpy()
 
 
+class _ClusterIndex:
+    """Flattened cluster membership, for vectorised cluster resampling.
+
+    A cluster bootstrap draws whole feature-identical groups. Building each
+    resample by concatenating thousands of small per-cluster arrays in a Python
+    loop is what made the cluster bootstrap the slowest part of the analysis
+    (JM1 has ~8 000 clusters and the loop ran 2 000 times per statistic). Storing
+    the members once as a flat array with per-cluster offsets turns each resample
+    into a pure numpy gather.
+    """
+
+    def __init__(self, cluster_ids: np.ndarray):
+        order = np.argsort(cluster_ids, kind="stable")
+        sorted_ids = cluster_ids[order]
+        boundaries = np.flatnonzero(np.diff(sorted_ids)) + 1
+        self.flat = order
+        self.starts = np.concatenate([[0], boundaries])
+        self.lengths = np.diff(np.concatenate([self.starts, [len(order)]]))
+        self.n_clusters = len(self.starts)
+
+    def resample(self, rng: np.random.Generator) -> np.ndarray:
+        chosen = rng.integers(0, self.n_clusters, size=self.n_clusters)
+        lengths = self.lengths[chosen]
+        starts = self.starts[chosen]
+        total = int(lengths.sum())
+        if total == 0:
+            return np.empty(0, dtype=np.intp)
+        # Ragged gather: for each chosen cluster, emit its whole membership.
+        offsets = np.repeat(np.cumsum(lengths) - lengths, lengths)
+        positions = np.repeat(starts, lengths) + (np.arange(total) - offsets)
+        return self.flat[positions]
+
+
 def _resample_indices(
     rng: np.random.Generator,
     n_units: int,
-    clusters: dict[int, np.ndarray] | None,
+    clusters: _ClusterIndex | None,
 ) -> np.ndarray:
     """One bootstrap resample, either of instances or of whole clusters."""
     if clusters is None:
         return rng.integers(0, n_units, size=n_units)
-    keys = list(clusters)
-    chosen = rng.integers(0, len(keys), size=len(keys))
-    return np.concatenate([clusters[keys[i]] for i in chosen])
+    return clusters.resample(rng)
 
 
 def bootstrap_metric(
@@ -151,18 +225,15 @@ def bootstrap_metric(
     choice is stated rather than hidden, and the interval is labelled accordingly.
     """
     rng = np.random.default_rng(seed)
-    clusters: dict[int, np.ndarray] | None = None
-    if cluster_ids is not None:
-        clusters = {}
-        for position, key in enumerate(cluster_ids):
-            clusters.setdefault(int(key), []).append(position)
-        clusters = {k: np.asarray(v) for k, v in clusters.items()}
+    clusters = _ClusterIndex(np.asarray(cluster_ids)) if cluster_ids is not None \
+        else None
 
-    n_units = len(oof) if clusters is None else len(clusters)
+    n_units = len(oof) if clusters is None else clusters.n_clusters
+    y, score = _as_arrays(oof)
     values = np.empty(n_resamples)
     for i in range(n_resamples):
         index = _resample_indices(rng, len(oof), clusters)
-        values[i] = statistic(oof.iloc[index])
+        values[i] = _evaluate(statistic, oof, y, score, index)
 
     alpha = 1.0 - confidence_level
     finite = values[np.isfinite(values)]
@@ -212,18 +283,17 @@ def paired_bootstrap_difference(
         )
 
     rng = np.random.default_rng(seed)
-    clusters: dict[int, np.ndarray] | None = None
-    if cluster_ids is not None:
-        clusters = {}
-        for position, key in enumerate(cluster_ids):
-            clusters.setdefault(int(key), []).append(position)
-        clusters = {k: np.asarray(v) for k, v in clusters.items()}
+    clusters = _ClusterIndex(np.asarray(cluster_ids)) if cluster_ids is not None \
+        else None
 
-    n_units = len(oof_a) if clusters is None else len(clusters)
+    n_units = len(oof_a) if clusters is None else clusters.n_clusters
+    y_a, score_a = _as_arrays(oof_a)
+    y_b, score_b = _as_arrays(oof_b)
     differences = np.empty(n_resamples)
     for i in range(n_resamples):
         index = _resample_indices(rng, len(oof_a), clusters)
-        differences[i] = statistic(oof_a.iloc[index]) - statistic(oof_b.iloc[index])
+        differences[i] = (_evaluate(statistic, oof_a, y_a, score_a, index)
+                          - _evaluate(statistic, oof_b, y_b, score_b, index))
 
     alpha = 1.0 - confidence_level
     finite = differences[np.isfinite(differences)]

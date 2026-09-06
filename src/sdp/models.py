@@ -64,6 +64,18 @@ from sdp.config import RANDOM_SEED
 #: is widened when that phase begins.
 BALANCING_NONE: str = "none"
 
+# ---------------------------------------------------------------------------
+# Score scales
+# ---------------------------------------------------------------------------
+#: A model scored through ``predict_proba`` emits a probability in [0, 1].
+SCALE_PROBABILITY: str = "probability"
+
+#: A model scored through ``decision_function`` emits a signed margin on an
+#: arbitrary, model-specific scale that is NOT bounded and may be negative.
+SCALE_DECISION_FUNCTION: str = "decision_function"
+
+SCORE_SCALES: tuple[str, ...] = (SCALE_PROBABILITY, SCALE_DECISION_FUNCTION)
+
 
 @dataclass(frozen=True)
 class ModelSpec:
@@ -88,6 +100,9 @@ class ModelSpec:
     needs_scaling: bool = False
     accepts_seed: bool = True
     is_baseline: bool = False
+    #: Scale of the continuous score this estimator emits. Thresholds live on
+    #: this scale, so values are only comparable between models that share it.
+    score_scale: str = SCALE_PROBABILITY
     notes: str = ""
 
 
@@ -160,7 +175,11 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         # the ordering, so decision_function is used instead.
         params={"kernel": "rbf", "cache_size": 512},
         needs_scaling=True,
-        notes="O(n^2)-O(n^3) in samples; the runtime driver on JM1.",
+        score_scale=SCALE_DECISION_FUNCTION,
+        notes="O(n^2)-O(n^3) in samples; the runtime driver on JM1. Scored "
+              "through decision_function, so its thresholds are signed margins "
+              "and are NOT comparable with the probability thresholds of every "
+              "other model.",
     ),
     "knn": ModelSpec(
         name="knn",
@@ -247,6 +266,21 @@ def build_pipeline(
 
     steps.append(("model", build_estimator(model_name, seed=seed)))
     return ImbPipeline(steps)
+
+
+def score_scale(model_name: str) -> str:
+    """Scale of the continuous score a model emits.
+
+    Threshold values live on this scale. Averaging a probability threshold with
+    an SVM decision margin produces a number that describes nothing - it was how
+    an impossible "negative average threshold" appeared in an early Phase 5
+    table - so anything that aggregates thresholds must group by this field.
+    """
+    if model_name not in MODEL_REGISTRY:
+        raise ModelError(
+            f"Unknown model {model_name!r}. Registered: {sorted(MODEL_REGISTRY)}"
+        )
+    return MODEL_REGISTRY[model_name].score_scale
 
 
 def preprocessing_description(model_name: str, balancing: str) -> str:

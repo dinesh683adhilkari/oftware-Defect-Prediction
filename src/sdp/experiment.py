@@ -58,6 +58,7 @@ from sdp.models import (
     MODEL_REGISTRY,
     build_pipeline,
     preprocessing_description,
+    score_scale,
 )
 from sdp.policy import (
     METHODOLOGY_FROZEN_ON,
@@ -89,6 +90,11 @@ class ExperimentRecord:
 
     # --- Decision 8 -------------------------------------------------------
     threshold_policy: str = THRESHOLD_FIXED
+    #: Scale the threshold values below live on: "probability" or
+    #: "decision_function". Threshold numbers are ONLY comparable within a scale.
+    threshold_scale: str = ""
+    #: Mean and SD of the selected threshold ACROSS OUTER FOLDS, for this one
+    #: model. Never aggregate these across models - see sdp.models.score_scale.
     threshold_value_mean: float = float("nan")
     threshold_value_std: float = float("nan")
     realised_positive_rate_mean: float = float("nan")
@@ -138,6 +144,8 @@ class ExperimentRecord:
     def __post_init__(self) -> None:
         validate_policy(self.duplicate_policy)
         validate_threshold_policy(self.threshold_policy)
+        if not self.threshold_scale and self.model in MODEL_REGISTRY:
+            self.threshold_scale = score_scale(self.model)
         if self.model not in MODEL_REGISTRY:
             raise KeyError(
                 f"Unknown model {self.model!r}; registered: {sorted(MODEL_REGISTRY)}"
@@ -157,9 +165,30 @@ class ExperimentRecord:
 # ---------------------------------------------------------------------------
 REQUIRED_COLUMNS: tuple[str, ...] = (
     "dataset", "duplicate_policy", "model", "balancing", "feature_config",
-    "threshold_policy", "random_seed", "cv_scheme", "preprocessing",
-    "primary_metric", "n_train", "n_test", "n_defective_train", "n_defective_test",
+    "threshold_policy", "threshold_scale", "random_seed", "cv_scheme",
+    "preprocessing", "primary_metric", "n_train", "n_test",
+    "n_defective_train", "n_defective_test",
 )
+
+
+def assert_single_threshold_scale(frame: pd.DataFrame) -> str:
+    """Refuse to summarise threshold values across incompatible score scales.
+
+    Call this before any aggregation of ``threshold_value_*``. Probability
+    thresholds and SVM decision margins are different quantities; averaging them
+    yields a number that corresponds to no operating point on either scale, and
+    it produced impossible negative "average thresholds" in an early Phase 5
+    table. Aggregate threshold-dependent PERFORMANCE (MCC, F1, precision,
+    recall, positive rate) across models instead - those are comparable.
+    """
+    scales = sorted(set(frame["threshold_scale"].dropna()))
+    if len(scales) > 1:
+        raise ValueError(
+            "refusing to aggregate threshold values across mixed score scales "
+            f"{scales}. Threshold numbers are only comparable within one scale; "
+            "aggregate threshold-dependent performance metrics instead."
+        )
+    return scales[0] if scales else ""
 
 
 def validate_results_frame(frame: pd.DataFrame) -> None:
@@ -186,6 +215,14 @@ def validate_results_frame(frame: pd.DataFrame) -> None:
         raise ValueError(
             f"results table contains unknown threshold_policy values: "
             f"{unknown_threshold}"
+        )
+
+    from sdp.models import SCORE_SCALES
+
+    unknown_scale = sorted(set(frame["threshold_scale"]) - set(SCORE_SCALES))
+    if unknown_scale:
+        raise ValueError(
+            f"results table contains unknown threshold_scale values: {unknown_scale}"
         )
 
 
