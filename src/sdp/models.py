@@ -55,14 +55,56 @@ from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 
 from sdp.config import RANDOM_SEED
+from sdp.policy import (
+    BALANCING_CLASS_WEIGHT,
+    BALANCING_RANDOM_OVERSAMPLE,
+    BALANCING_SMOTE,
+    BALANCING_STRATEGIES,
+    class_weight_applicable,
+    validate_balancing,
+)
 
 # ---------------------------------------------------------------------------
 # Balancing strategies
 # ---------------------------------------------------------------------------
-#: Phase 4 runs the unbalanced baseline only. The original phase plan introduces
-#: imbalance-aware methods in Phase 6; this constant is the single place the grid
-#: is widened when that phase begins.
+#: Re-exported from sdp.policy so callers have one import site. The frozen set
+#: lives in policy.py because it is a methodological decision, not a code detail.
 BALANCING_NONE: str = "none"
+
+# ---------------------------------------------------------------------------
+# How each model realises the "class_weight" strategy
+# ---------------------------------------------------------------------------
+# "class_weight" is a STRATEGY NAME, not a parameter name. Three estimators
+# implement it three different ways, and one group cannot implement it at all.
+# Verified against the installed estimators rather than assumed:
+#
+#   CW_PARAM       class_weight="balanced" constructor argument
+#                  -> logistic_regression, decision_tree, random_forest,
+#                     hist_gradient_boosting, svm
+#   CW_SCALE_POS   scale_pos_weight = n_negative / n_positive
+#                  -> xgboost (has no class_weight parameter)
+#   CW_SAMPLE      balanced sample_weight passed to fit()
+#                  -> gradient_boosting (has no class_weight parameter, but
+#                     sklearn implements class_weight internally as sample
+#                     weights, so this is exactly equivalent)
+#   not applicable -> knn (accepts neither), majority (accepts sample_weight,
+#                     but weighting it would make it predict the MINORITY class
+#                     and destroy the reference floor it exists to provide)
+#
+# Every mechanism derives its weights from the training fold alone, inside fit.
+CW_PARAM: str = "class_weight_param"
+CW_SCALE_POS: str = "scale_pos_weight"
+CW_SAMPLE: str = "sample_weight"
+
+CLASS_WEIGHT_MECHANISM: dict[str, str] = {
+    "logistic_regression": CW_PARAM,
+    "decision_tree": CW_PARAM,
+    "random_forest": CW_PARAM,
+    "hist_gradient_boosting": CW_PARAM,
+    "svm": CW_PARAM,
+    "xgboost": CW_SCALE_POS,
+    "gradient_boosting": CW_SAMPLE,
+}
 
 # ---------------------------------------------------------------------------
 # Score scales
@@ -209,32 +251,108 @@ class ModelError(KeyError):
     """Raised when an unknown model is requested."""
 
 
-def build_estimator(model_name: str, *, seed: int = RANDOM_SEED):
-    """Instantiate one estimator with its registered parameters and the seed."""
+def build_estimator(model_name: str, *, seed: int = RANDOM_SEED,
+                    balancing: str = BALANCING_NONE, y_train=None):
+    """Instantiate one estimator with its registered parameters and the seed.
+
+    Under the ``class_weight`` strategy the estimator is configured through
+    whichever mechanism it supports (see CLASS_WEIGHT_MECHANISM). ``y_train`` is
+    required only for ``scale_pos_weight``, which is a ratio computed from the
+    TRAINING labels of the current fold - never from validation or test labels.
+    """
     if model_name not in MODEL_REGISTRY:
         raise ModelError(
             f"Unknown model {model_name!r}. Registered: {sorted(MODEL_REGISTRY)}"
         )
+    validate_balancing(balancing)
     spec = MODEL_REGISTRY[model_name]
     params = dict(spec.params)
     if spec.accepts_seed:
         params["random_state"] = seed
+
+    if balancing == BALANCING_CLASS_WEIGHT:
+        if not class_weight_applicable(model_name):
+            raise ModelError(
+                f"class_weight is not applicable to {model_name!r}; Decision 10 "
+                "requires this cell to be recorded as not_applicable, never "
+                "silently substituted with none."
+            )
+        mechanism = CLASS_WEIGHT_MECHANISM[model_name]
+        if mechanism == CW_PARAM:
+            params["class_weight"] = "balanced"
+        elif mechanism == CW_SCALE_POS:
+            if y_train is None:
+                raise ModelError(
+                    "scale_pos_weight needs the training labels of this fold"
+                )
+            import numpy as np
+
+            y = np.asarray(y_train).astype(int)
+            positives = int(y.sum())
+            params["scale_pos_weight"] = (
+                float((len(y) - positives) / positives) if positives else 1.0
+            )
+        # CW_SAMPLE is applied at fit time, not construction - see
+        # class_weight_fit_params().
+
     return spec.factory(**params)
 
 
-def build_resampler(balancing: str, *, seed: int = RANDOM_SEED):
-    """Return a resampler for the named balancing strategy, or ``None``.
+def class_weight_fit_params(model_name: str, balancing: str, y_train
+                            ) -> dict[str, object]:
+    """Extra ``fit`` keyword arguments needed to realise a balancing strategy.
 
-    Phase 4 registers only ``"none"``. Phase 6 extends this function; keeping it
-    here means the pipeline structure does not change when it does, so the
-    leakage guarantees established now continue to hold.
+    Only ``gradient_boosting`` under ``class_weight`` needs them: it has no
+    class_weight parameter, so balanced weights are passed as ``sample_weight``.
+    The weights are computed from this fold's training labels alone.
     """
-    if balancing == BALANCING_NONE:
+    if balancing != BALANCING_CLASS_WEIGHT:
+        return {}
+    if CLASS_WEIGHT_MECHANISM.get(model_name) != CW_SAMPLE:
+        return {}
+    from sklearn.utils.class_weight import compute_sample_weight
+
+    return {"model__sample_weight": compute_sample_weight("balanced", y_train)}
+
+
+def smote_k_neighbors(y_train, requested: int = 5) -> int:
+    """Largest usable k for SMOTE on this training fold.
+
+    SMOTE interpolates toward one of a point's k minority neighbours, so it needs
+    k < n_minority and raises otherwise. CM1's inner folds hold roughly 24
+    positives, which is fine at k=5, but the cap is computed rather than assumed
+    so that no fold can crash the grid. It is derived from the TRAINING labels of
+    the fold only.
+    """
+    import numpy as np
+
+    y = np.asarray(y_train).astype(int)
+    n_minority = int(min((y == 0).sum(), (y == 1).sum()))
+    return max(1, min(requested, n_minority - 1))
+
+
+def build_resampler(balancing: str, *, seed: int = RANDOM_SEED, y_train=None):
+    """Return a resampler for the named strategy, or ``None``.
+
+    ``none`` and ``class_weight`` add no pipeline step: the first does nothing,
+    the second changes the loss rather than the sample. Only the two resampling
+    strategies insert a step, and imblearn's Pipeline applies it during ``fit``
+    while bypassing it during ``predict`` - which is what confines it to the
+    training fold.
+    """
+    validate_balancing(balancing)
+    if balancing in (BALANCING_NONE, BALANCING_CLASS_WEIGHT):
         return None
-    raise ValueError(
-        f"Unknown balancing strategy {balancing!r}. Phase 4 registers only "
-        f"{BALANCING_NONE!r}; imbalance-aware methods are introduced in Phase 6."
-    )
+    if balancing == BALANCING_RANDOM_OVERSAMPLE:
+        from imblearn.over_sampling import RandomOverSampler
+
+        return RandomOverSampler(random_state=seed)
+    if balancing == BALANCING_SMOTE:
+        from imblearn.over_sampling import SMOTE
+
+        k = smote_k_neighbors(y_train) if y_train is not None else 5
+        return SMOTE(random_state=seed, k_neighbors=k)
+    raise ModelError(f"no resampler registered for {balancing!r}")
 
 
 def build_pipeline(
@@ -242,6 +360,7 @@ def build_pipeline(
     *,
     balancing: str = BALANCING_NONE,
     seed: int = RANDOM_SEED,
+    y_train=None,
 ) -> ImbPipeline:
     """Assemble the full leakage-safe pipeline for one model.
 
@@ -255,16 +374,18 @@ def build_pipeline(
             f"Unknown model {model_name!r}. Registered: {sorted(MODEL_REGISTRY)}"
         )
 
+    validate_balancing(balancing)
     steps: list[tuple[str, Any]] = [("impute", SimpleImputer(strategy="median"))]
 
     if spec.needs_scaling:
         steps.append(("scale", RobustScaler()))
 
-    resampler = build_resampler(balancing, seed=seed)
+    resampler = build_resampler(balancing, seed=seed, y_train=y_train)
     if resampler is not None:
         steps.append(("balance", resampler))
 
-    steps.append(("model", build_estimator(model_name, seed=seed)))
+    steps.append(("model", build_estimator(model_name, seed=seed,
+                                           balancing=balancing, y_train=y_train)))
     return ImbPipeline(steps)
 
 
@@ -291,5 +412,9 @@ def preprocessing_description(model_name: str, balancing: str) -> str:
         parts.append("RobustScaler")
     else:
         parts.append("no-scaling(tree-based)")
-    parts.append(f"balancing={balancing}")
+    if balancing == BALANCING_CLASS_WEIGHT:
+        mechanism = CLASS_WEIGHT_MECHANISM.get(model_name, "not_applicable")
+        parts.append(f"balancing=class_weight({mechanism})")
+    else:
+        parts.append(f"balancing={balancing}")
     return " -> ".join(parts)

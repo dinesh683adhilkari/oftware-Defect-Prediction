@@ -278,6 +278,7 @@ This freeze is not immutable, but it is not silently changeable either. To amend
 |---|---|---|---|
 | 2026-09-05 | **Decision 8** - decision-threshold policy | Phase 5 | Addition, not an amendment. Decisions 1-7 untouched. |
 | 2026-09-05 | **Decision 9** - statistical comparison protocol | Phase 5 | Addition, not an amendment. Decisions 1-7 untouched. |
+| 2026-09-06 | **Decision 10** - class-imbalance handling | Phase 6 | Addition, not an amendment. Decisions 1-9 untouched. |
 
 ---
 
@@ -362,3 +363,121 @@ reports magnitudes with 95 % intervals and discusses practical importance in
 prose, and a test asserts the constant stays `None`. If a grounded value emerges
 from the literature review it may be added through the amendment procedure below.
 
+---
+
+## Decision added for Phase 6
+
+Approved on 2026-09-06, before any Phase 6 experiment was run. It is an
+**addition**: Decisions 1-9 are unchanged, and
+`tests/test_policy.py::test_decisions_one_to_seven_are_unchanged_by_later_phases`
+asserts it.
+
+### Decision 10 - Class-imbalance handling
+
+**Decision.** Phase 6 evaluates exactly **four** balancing strategies: `none`,
+`class_weight`, `random_oversample` and `SMOTE`. **Undersampling is excluded.**
+Balancing occurs strictly inside each training fold, through
+`imblearn.pipeline.Pipeline`, in **both** the inner (threshold-selection) and the
+outer (evaluation) loop. Validation folds, outer out-of-fold observations and the
+sealed test set are never balanced, reweighted or otherwise modified. The feature
+set remains frozen at all 21 metrics.
+
+The grid is 5 datasets x 2 duplicate policies x 9 models x 4 balancing strategies
+= **360 cells**, of which **340 are fitted** and **20 are recorded as
+`not_applicable`** (`class_weight` is undefined for k-NN and the majority
+baseline and is **never** silently substituted with `none`). Each cell is
+reported at all five frozen threshold policies, giving **1,800 result rows**
+(1,700 fitted, 100 not-applicable).
+
+Nested threshold selection follows the Phase 5 protocol unchanged and is
+**re-selected independently within every balancing cell**; a threshold is never
+reused across strategies. The primary model-selection metric remains **average
+precision**. The seed remains 42. **No Phase 6 result evaluates the sealed test
+set.**
+
+**How `class_weight` is realised.** It is a strategy name, not a parameter name,
+and three estimator groups implement it three ways - verified against the
+installed estimators rather than assumed:
+
+| Mechanism | Models |
+|---|---|
+| `class_weight="balanced"` constructor argument | logistic_regression, decision_tree, random_forest, hist_gradient_boosting, svm |
+| `scale_pos_weight = n_negative / n_positive` | xgboost (has no `class_weight` parameter) |
+| balanced `sample_weight` passed to `fit` | gradient_boosting (has no `class_weight` parameter; scikit-learn implements class weighting internally as sample weights, so this is exactly equivalent) |
+| **not applicable** | k-NN (accepts neither), majority baseline (accepts `sample_weight`, but weighting it would make it predict the *minority* class and destroy the reference floor it exists to provide) |
+
+Every mechanism derives its weights from the training fold alone, inside `fit`.
+
+**Rationale.** RQ3 is the only research question not yet answered by evidence, and
+it could not be answered before Phase 5: resampling shifts the score
+distribution, so comparing strategies at a fixed 0.5 cutoff would measure how far
+resampling pushed scores across 0.5 rather than whether the model improved.
+Decision 8 removes that confound. Undersampling is excluded on measured grounds:
+CM1's training portion holds 38 positives, so balancing by removal would leave
+about 76 training rows and variance would swamp any signal. SMOTE is retained
+despite a known risk - it interpolates between count-valued metrics that satisfy
+deterministic identities such as `n = total_Op + total_Opnd`, so it can generate
+observations that are not merely unobserved but arithmetically impossible -
+because excluding the most widely used method in this literature would be a
+larger gap than including it with its infeasibility rate measured and reported.
+
+**Forbidden.** Balancing before the train/test split - balancing, reweighting or
+modifying validation, out-of-fold or test observations - fitting a sampler using
+validation or test rows - reusing a threshold across balancing strategies -
+substituting `none` for an inapplicable strategy - clipping, rounding, repairing
+or discarding infeasible synthetic observations - adding a balancing strategy or
+a primary comparison after seeing results - treating the five threshold policies
+as independent confirmatory hypotheses - applying BH-FDR or any multiplicity
+correction other than per-family Holm to the primary balancing comparisons -
+hyperparameter tuning, feature selection, feature engineering, cross-project
+validation, SHAP, or final test evaluation.
+
+### Statistical comparison structure (frozen with Decision 10)
+
+**Estimand.** For fixed (dataset, duplicate policy, model) and strategy *s*:
+**Delta(s) = AP(s) - AP(none)**, on the **same out-of-fold observations** -
+identical row set, identical labels, same algorithm, two training regimes.
+
+AP-lift is reported but is **not independent evidence**: within a family the OOF
+rows are identical, so prevalence is identical and Delta-lift = Delta-AP /
+prevalence exactly.
+
+**Families.** The confirmatory multiplicity family is the **(dataset x duplicate
+policy)** pair - **10 families**. Each contains 3 contrasts x 9 models = **27
+nominal** comparisons, of which **25 are performed** (two `class_weight`
+contrasts per family are not applicable). **270 nominal, 250 performed.**
+
+**Holm's m = 25**, the number of comparisons actually performed in the family.
+A hypothesis never tested cannot be falsely rejected, and using 27 would inflate
+every adjusted p-value by 27/25 to account for tests that do not exist. Ruled by
+the researcher on 2026-09-06.
+
+**BH-FDR is not used.** It was proposed and explicitly not approved. Per-family
+Holm is the sole confirmatory multiplicity correction.
+
+**The five threshold policies are not confirmatory hypotheses** and do not enter
+the multiplicity count. The confirmatory estimand, AP, is threshold-free and
+takes one value per cell regardless of which threshold policy is reported.
+Threshold-dependent metrics (MCC, F1, precision, recall) are **secondary
+operating-performance analyses**, reported with intervals and **without p-values
+or correction**.
+
+**Cluster-bootstrap inference is primary; the naive bootstrap is secondary.**
+Strategy-vs-strategy comparisons are **secondary and descriptive**, with no
+p-values and no correction, and are never added to the confirmatory family.
+
+### SMOTE feasibility audit (frozen with Decision 10)
+
+Fold-local, training rows only, no inspection of validation, out-of-fold or test
+observations. **Nothing is clipped, rounded, repaired, regenerated or discarded.**
+
+| Group | Checks |
+|---|---|
+| **A - frozen integrity rules** | `n = total_Op + total_Opnd` - `v(g) >= 1` - `loc > 0` - no negative value - `uniq_Op <= total_Op` - `uniq_Opnd <= total_Opnd` |
+| **B - integrality** | strictly integer (`lOCode`, `lOComment`, `lOBlank`, `lOCodeAndComment`): any fractional value is an artefact. Nominally count (`loc`, `v(g)`, `ev(g)`, `iv(g)`, `n`, `uniq_Op`, `uniq_Opnd`, `total_Op`, `total_Opnd`, `branchCount`): fractional in up to 0.19% of *real* rows, so reported beside the fold's own baseline. Continuous (`v`, `l`, `d`, `i`, `e`, `b`, `t`): no integrality check |
+| **C - range** | values outside the fold's training `[min, max]` |
+| **D - observed bounds** | all metrics >= 0; `v(g)`, `ev(g)`, `iv(g)`, `branchCount` >= 1 |
+
+Every rate is reported **beside the same rate measured on the fold's real
+training rows**, because judging synthetic points against zero would blame SMOTE
+for infeasibility already present in the source data.

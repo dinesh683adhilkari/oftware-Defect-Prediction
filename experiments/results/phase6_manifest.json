@@ -1,0 +1,55 @@
+{
+  "created_utc": "2026-09-06T17:25:31Z",
+  "seed": 42,
+  "cells": {
+    "KC2|primary_all_rows|logistic_regression|none": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 6.222748899948783,
+      "recorded_utc": "2026-09-06T17:25:37Z"
+    },
+    "KC2|primary_all_rows|logistic_regression|class_weight": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 6.152910100063309,
+      "recorded_utc": "2026-09-06T17:25:43Z"
+    },
+    "KC2|primary_all_rows|logistic_regression|random_oversample": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 6.170317099895328,
+      "recorded_utc": "2026-09-06T17:25:49Z"
+    },
+    "KC2|primary_all_rows|logistic_regression|smote": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 5.932150000007823,
+      "recorded_utc": "2026-09-06T17:25:55Z"
+    },
+    "KC2|sensitivity_exact_dedup|logistic_regression|none": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 5.639302700059488,
+      "recorded_utc": "2026-09-06T17:26:01Z"
+    },
+    "KC2|sensitivity_exact_dedup|logistic_regression|class_weight": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 5.406621099915355,
+      "recorded_utc": "2026-09-06T17:26:06Z"
+    },
+    "KC2|sensitivity_exact_dedup|logistic_regression|random_oversample": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 5.406123299966566,
+      "recorded_utc": "2026-09-06T17:26:12Z"
+    },
+    "KC2|sensitivity_exact_dedup|logistic_regression|smote": {
+      "status": "ok",
+      "rows": 5,
+      "seconds": 5.841524099931121,
+      "recorded_utc": "2026-09-06T17:26:18Z"
+    }
+  },
+  "updated_utc": "2026-09-06T17:26:18Z"
+}

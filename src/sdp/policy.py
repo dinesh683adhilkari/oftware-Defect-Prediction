@@ -309,6 +309,69 @@ DECISIONS: tuple[Decision, ...] = (
         ),
         evidence="phase5 plan sections 4.1-4.4; phase4_modelling_report.md section 7.3",
     ),
+    Decision(
+        number=10,
+        title="Class-imbalance handling",
+        decision=(
+            "Phase 6 evaluates exactly four balancing strategies: none, "
+            "class_weight, random_oversample and SMOTE. Undersampling is "
+            "explicitly excluded. Balancing occurs strictly inside each training "
+            "fold, through imblearn.pipeline.Pipeline, in BOTH the inner "
+            "(threshold-selection) and the outer (evaluation) loop. Validation "
+            "folds, outer out-of-fold observations and the sealed test set are "
+            "never balanced, reweighted or otherwise modified. The feature set "
+            "remains frozen at all 21 metrics. The grid is 5 datasets x 2 "
+            "duplicate policies x 9 models x 4 balancing strategies = 360 cells, "
+            "of which 340 are fitted and 20 are recorded as not_applicable "
+            "(class_weight is undefined for k-NN and the majority baseline and is "
+            "NEVER silently substituted with none). Each cell is reported at all "
+            "five frozen threshold policies, giving 1800 result rows (1700 fitted, "
+            "100 not_applicable). Nested threshold selection follows the Phase 5 "
+            "protocol unchanged and is re-selected independently within every "
+            "balancing cell; a threshold is never reused across strategies. The "
+            "primary model-selection metric remains average precision. The seed "
+            "remains 42. No Phase 6 result evaluates the sealed test set."
+        ),
+        rationale=(
+            "RQ3 is the only research question not yet answered by evidence, and "
+            "it could not be answered before Phase 5: resampling shifts the score "
+            "distribution, so comparing strategies at a fixed 0.5 cutoff would "
+            "measure how far resampling pushed scores across 0.5 rather than "
+            "whether the model improved. Decision 8 removes that confound. "
+            "Undersampling is excluded on measured grounds: CM1's training portion "
+            "holds 38 positives, so balancing by removal would leave about 76 "
+            "training rows and variance would swamp any signal. SMOTE is retained "
+            "despite a known risk - it interpolates between count-valued metrics "
+            "that satisfy deterministic identities such as n = total_Op + "
+            "total_Opnd, so it can generate observations that are not merely "
+            "unobserved but arithmetically impossible - because excluding the most "
+            "widely used method in this literature would be a larger gap than "
+            "including it with its infeasibility rate measured and reported."
+        ),
+        forbidden=(
+            "balancing before the train/test split",
+            "balancing, reweighting or modifying validation, out-of-fold or test "
+            "observations",
+            "fitting a sampler using validation or test rows",
+            "reusing a threshold across balancing strategies",
+            "substituting none for an inapplicable strategy",
+            "clipping, rounding, repairing or discarding infeasible synthetic "
+            "observations",
+            "adding a balancing strategy or a primary comparison after seeing "
+            "results",
+            "treating the five threshold policies as independent confirmatory "
+            "hypotheses",
+            "applying BH-FDR or any multiplicity correction other than per-family "
+            "Holm to the primary balancing comparisons",
+            "hyperparameter tuning, feature selection, feature engineering, "
+            "cross-project validation, SHAP, or final test evaluation",
+        ),
+        evidence=(
+            "phase4_modelling_report.md sections 4.5 and 7.2; "
+            "phase5_threshold_and_statistics_report.md sections 2, 5 and 6; "
+            "phase3_eda_report.md section 9.1"
+        ),
+    ),
 )
 
 DECISIONS_BY_NUMBER: dict[int, Decision] = {d.number: d for d in DECISIONS}
@@ -524,6 +587,87 @@ def validate_threshold_policy(policy: str) -> str:
             f"{THRESHOLD_POLICIES}."
         )
     return policy
+
+
+# ---------------------------------------------------------------------------
+# Decision 10, operationalised
+# ---------------------------------------------------------------------------
+BALANCING_NONE: str = "none"
+BALANCING_CLASS_WEIGHT: str = "class_weight"
+BALANCING_RANDOM_OVERSAMPLE: str = "random_oversample"
+BALANCING_SMOTE: str = "smote"
+
+#: The closed set. Undersampling is deliberately absent - see Decision 10.
+BALANCING_STRATEGIES: tuple[str, ...] = (
+    BALANCING_NONE,
+    BALANCING_CLASS_WEIGHT,
+    BALANCING_RANDOM_OVERSAMPLE,
+    BALANCING_SMOTE,
+)
+
+#: The reference every primary comparison is made against.
+BALANCING_REFERENCE: str = BALANCING_NONE
+
+#: Excluded by decision, recorded so the exclusion is visible in code.
+BALANCING_EXCLUDED: dict[str, str] = {
+    "random_undersample": (
+        "CM1's training portion holds 38 positives; balancing by removal would "
+        "leave about 76 training rows and variance would swamp any signal."
+    ),
+}
+
+#: Models with no class-weight equivalent. Recorded as not_applicable, never
+#: silently substituted with `none`. k-NN accepts neither class_weight nor
+#: sample_weight; the majority baseline accepts sample_weight but weighting it
+#: would make it predict the MINORITY class, destroying the reference floor it
+#: exists to provide.
+CLASS_WEIGHT_NOT_APPLICABLE: tuple[str, ...] = ("knn", "majority")
+
+#: The confirmatory multiplicity family for Phase 6 (Decision 10).
+BALANCING_FAMILY_KEYS: tuple[str, ...] = ("dataset", "duplicate_policy")
+
+#: BH-FDR was proposed and explicitly NOT approved. Per-family Holm is the sole
+#: confirmatory correction for the primary balancing comparisons.
+BALANCING_MULTIPLICITY_CORRECTION: str = "holm_within_dataset_x_duplicate_policy"
+
+#: Holm's m within each family is the number of comparisons ACTUALLY PERFORMED
+#: (25), not the nominal count (27). Two class_weight contrasts per family are
+#: not_applicable; a hypothesis never tested cannot be falsely rejected, and
+#: using 27 would inflate every adjusted p-value by 27/25 to account for tests
+#: that do not exist. Ruled by the researcher on 2026-09-06.
+BALANCING_COMPARISONS_PER_FAMILY_NOMINAL: int = 27
+BALANCING_COMPARISONS_PER_FAMILY_PERFORMED: int = 25
+
+#: The three primary confirmatory contrasts, each against the unbalanced
+#: reference, holding dataset, duplicate policy and model fixed.
+PRE_DECLARED_BALANCING_CONTRASTS: tuple[tuple[str, str], ...] = (
+    (BALANCING_CLASS_WEIGHT, BALANCING_NONE),
+    (BALANCING_RANDOM_OVERSAMPLE, BALANCING_NONE),
+    (BALANCING_SMOTE, BALANCING_NONE),
+)
+
+
+class BalancingError(ValueError):
+    """Raised when an unknown or excluded balancing strategy is requested."""
+
+
+def validate_balancing(strategy: str) -> str:
+    """Reject any strategy outside the frozen set (Decision 10)."""
+    if strategy in BALANCING_EXCLUDED:
+        raise BalancingError(
+            f"Decision 10 excludes {strategy!r}: {BALANCING_EXCLUDED[strategy]}"
+        )
+    if strategy not in BALANCING_STRATEGIES:
+        raise BalancingError(
+            f"Unknown balancing strategy {strategy!r}. The frozen set is "
+            f"{BALANCING_STRATEGIES}."
+        )
+    return strategy
+
+
+def class_weight_applicable(model: str) -> bool:
+    """Whether the class_weight strategy is defined for a model."""
+    return model not in CLASS_WEIGHT_NOT_APPLICABLE
 
 
 def assert_policies_match(source_policy: str, target_policy: str) -> None:

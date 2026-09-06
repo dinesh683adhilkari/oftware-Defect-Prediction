@@ -57,13 +57,16 @@ from sdp.models import (
     BALANCING_NONE,
     MODEL_REGISTRY,
     build_pipeline,
+    class_weight_fit_params,
     preprocessing_description,
     score_scale,
 )
 from sdp.policy import (
+    BALANCING_STRATEGIES,
     METHODOLOGY_FROZEN_ON,
     THRESHOLD_FIXED,
     THRESHOLD_POLICIES,
+    validate_balancing,
     validate_policy,
     validate_threshold_policy,
 )
@@ -144,6 +147,8 @@ class ExperimentRecord:
     def __post_init__(self) -> None:
         validate_policy(self.duplicate_policy)
         validate_threshold_policy(self.threshold_policy)
+        if self.status != "not_applicable":
+            validate_balancing(self.balancing)
         if not self.threshold_scale and self.model in MODEL_REGISTRY:
             self.threshold_scale = score_scale(self.model)
         if self.model not in MODEL_REGISTRY:
@@ -219,6 +224,13 @@ def validate_results_frame(frame: pd.DataFrame) -> None:
 
     from sdp.models import SCORE_SCALES
 
+    unknown_balancing = sorted(
+        set(frame["balancing"]) - set(BALANCING_STRATEGIES))
+    if unknown_balancing:
+        raise ValueError(
+            f"results table contains unknown balancing values: {unknown_balancing}"
+        )
+
     unknown_scale = sorted(set(frame["threshold_scale"]) - set(SCORE_SCALES))
     if unknown_scale:
         raise ValueError(
@@ -243,22 +255,38 @@ def write_results(records: list[ExperimentRecord],
 # ---------------------------------------------------------------------------
 # Out-of-fold predictions
 # ---------------------------------------------------------------------------
-def oof_path(dataset: str, duplicate_policy: str, model: str) -> Path:
-    """One file per (dataset, duplicate policy, model)."""
-    return OOF_DIR / f"{dataset}__{duplicate_policy}__{model}.csv"
+def oof_path(dataset: str, duplicate_policy: str, model: str,
+             balancing: str = BALANCING_NONE) -> Path:
+    """One file per (dataset, duplicate policy, model, balancing strategy).
+
+    The unbalanced strategy keeps the original three-part filename, so the 90
+    Phase 5 artefacts remain valid and readable without migration. Every other
+    strategy adds its name.
+
+    The balancing component is not decoration: without it a Phase 6 run
+    overwrites the Phase 5 artefact for the same cell, and each balancing
+    strategy overwrites the previous one. That would corrupt Phase 5's evidence
+    AND make Phase 6's paired comparisons impossible, since those need the
+    out-of-fold scores of both strategies side by side. Caught in preflight.
+    """
+    stem = f"{dataset}__{duplicate_policy}__{model}"
+    if balancing != BALANCING_NONE:
+        stem = f"{stem}__{balancing}"
+    return OOF_DIR / f"{stem}.csv"
 
 
 def write_oof(frame: pd.DataFrame, dataset: str, duplicate_policy: str,
-              model: str) -> Path:
+              model: str, balancing: str = BALANCING_NONE) -> Path:
     """Persist out-of-fold scores. These come from the TRAINING portion only."""
     OOF_DIR.mkdir(parents=True, exist_ok=True)
-    path = oof_path(dataset, duplicate_policy, model)
+    path = oof_path(dataset, duplicate_policy, model, balancing)
     frame.to_csv(path, index=False, lineterminator="\n")
     return path
 
 
-def read_oof(dataset: str, duplicate_policy: str, model: str) -> pd.DataFrame:
-    path = oof_path(dataset, duplicate_policy, model)
+def read_oof(dataset: str, duplicate_policy: str, model: str,
+             balancing: str = BALANCING_NONE) -> pd.DataFrame:
+    path = oof_path(dataset, duplicate_policy, model, balancing)
     if not path.is_file():
         raise FileNotFoundError(
             f"{path} not found. Run: python scripts/05_run_thresholded_experiments.py"
@@ -288,9 +316,11 @@ def cross_validate_model(
         X_fit, y_fit = X.iloc[train_index], y.iloc[train_index]
         X_validate, y_validate = X.iloc[validation_index], y.iloc[validation_index]
 
-        pipeline = build_pipeline(model, balancing=balancing, seed=seed)
+        pipeline = build_pipeline(model, balancing=balancing, seed=seed,
+                                  y_train=y_fit)
         started = time.perf_counter()
-        pipeline.fit(X_fit, y_fit)
+        pipeline.fit(X_fit, y_fit,
+                     **class_weight_fit_params(model, balancing, y_fit))
         fit_seconds += time.perf_counter() - started
 
         started = time.perf_counter()
@@ -359,9 +389,15 @@ def nested_cross_validate(
         inner_cv = make_cv(seed=seed + 1, n_splits=n_splits)
         inner_scores = np.full(len(X_outer), np.nan)
         for inner_train, inner_validate in inner_cv.split(X_outer, y_outer):
-            inner_pipeline = build_pipeline(model, balancing=balancing, seed=seed)
+            # The balancing strategy is configured from THIS fold's training
+            # labels only: scale_pos_weight, SMOTE's k and the balanced sample
+            # weights are all derived from y_fit, never from the validation rows.
+            y_fit = y_outer.iloc[inner_train]
+            inner_pipeline = build_pipeline(model, balancing=balancing, seed=seed,
+                                            y_train=y_fit)
             started = time.perf_counter()
-            inner_pipeline.fit(X_outer.iloc[inner_train], y_outer.iloc[inner_train])
+            inner_pipeline.fit(X_outer.iloc[inner_train], y_fit,
+                               **class_weight_fit_params(model, balancing, y_fit))
             fit_seconds += time.perf_counter() - started
             scores = positive_scores(inner_pipeline, X_outer.iloc[inner_validate])
             if scores is not None:
@@ -376,9 +412,11 @@ def nested_cross_validate(
         }
 
         # --- 3. the Phase 4 fit, unchanged ---------------------------------
-        pipeline = build_pipeline(model, balancing=balancing, seed=seed)
+        pipeline = build_pipeline(model, balancing=balancing, seed=seed,
+                                  y_train=y_outer)
         started = time.perf_counter()
-        pipeline.fit(X_outer, y_outer)
+        pipeline.fit(X_outer, y_outer,
+                     **class_weight_fit_params(model, balancing, y_outer))
         fit_seconds += time.perf_counter() - started
 
         started = time.perf_counter()
@@ -536,7 +574,7 @@ def run_configuration_nested(
         failure = f"{type(exc).__name__}: {exc}"
 
     if persist_oof and failure is None:
-        write_oof(oof_frame, dataset, duplicate_policy, model)
+        write_oof(oof_frame, dataset, duplicate_policy, model, balancing)
 
     elapsed = time.perf_counter() - started
     records: list[ExperimentRecord] = []

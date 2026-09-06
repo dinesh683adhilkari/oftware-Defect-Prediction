@@ -221,11 +221,24 @@ def test_resampler_is_applied_to_training_folds_only(synthetic) -> None:
     assert len(pipeline.predict(held_out)) == 37, "resampling leaked into predict"
 
 
-def test_phase4_registers_no_balancing_strategy() -> None:
-    """Guard against the imbalance grid arriving early and unannounced."""
+def test_only_the_frozen_balancing_strategies_are_registered() -> None:
+    """Decision 10 opened this deliberately; the set is still closed.
+
+    Until Decision 10 was frozen this test asserted that requesting a sampler
+    raised. That guard has served its purpose - the strategies are now declared -
+    so what it protects is narrower: no strategy outside the frozen four, and
+    undersampling in particular, may be constructed.
+    """
+    from sdp.policy import BALANCING_STRATEGIES, BalancingError
+
+    assert BALANCING_STRATEGIES == (
+        "none", "class_weight", "random_oversample", "smote")
     assert build_resampler("none") is None
-    with pytest.raises(ValueError, match="Phase 6"):
-        build_resampler("smote")
+    assert build_resampler("class_weight") is None
+    with pytest.raises(BalancingError, match="Decision 10 excludes"):
+        build_resampler("random_undersample")
+    with pytest.raises(BalancingError, match="Unknown balancing strategy"):
+        build_resampler("adasyn")
 
 
 # ---------------------------------------------------------------------------

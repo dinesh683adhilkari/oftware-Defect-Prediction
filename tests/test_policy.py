@@ -55,14 +55,14 @@ FREEZE_PATH = PROJECT_ROOT / FREEZE_DOCUMENT
 # ---------------------------------------------------------------------------
 # The freeze itself
 # ---------------------------------------------------------------------------
-def test_exactly_nine_decisions_are_frozen() -> None:
-    """Seven from the Phase 3 freeze, plus Decisions 8 and 9 added for Phase 5."""
-    assert len(DECISIONS) == 9
-    assert [d.number for d in DECISIONS] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+def test_exactly_ten_decisions_are_frozen() -> None:
+    """Seven from Phase 3, two added for Phase 5, one added for Phase 6."""
+    assert len(DECISIONS) == 10
+    assert [d.number for d in DECISIONS] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 
-def test_decisions_one_to_seven_are_unchanged_by_phase_5() -> None:
-    """Phase 5 ADDED decisions; it must not have amended the original seven."""
+def test_decisions_one_to_seven_are_unchanged_by_later_phases() -> None:
+    """Phases 5 and 6 ADDED decisions; the original seven are untouched."""
     titles = {d.number: d.title for d in DECISIONS}
     assert titles[1] == "Duplicate policy"
     assert titles[2] == "Conflicting labels"
@@ -73,6 +73,7 @@ def test_decisions_one_to_seven_are_unchanged_by_phase_5() -> None:
     assert titles[7] == "KC1 / KC2 reporting caveat"
     assert titles[8] == "Decision-threshold policy"
     assert titles[9] == "Statistical comparison protocol"
+    assert titles[10] == "Class-imbalance handling"
 
 
 def test_decision_8_forbids_accuracy_and_test_set_thresholds() -> None:
@@ -106,7 +107,7 @@ def test_freeze_metadata_is_recorded() -> None:
     assert re.fullmatch(r"[0-9a-f]{40}", METHODOLOGY_FROZEN_AGAINST_COMMIT)
 
 
-def test_freeze_document_exists_and_covers_all_seven_decisions() -> None:
+def test_freeze_document_exists_and_covers_every_decision() -> None:
     """The prose record and the code record must not drift apart."""
     assert FREEZE_PATH.is_file(), f"{FREEZE_DOCUMENT} is missing"
     text = FREEZE_PATH.read_text(encoding="utf-8")
