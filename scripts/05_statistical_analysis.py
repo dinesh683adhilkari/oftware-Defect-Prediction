@@ -192,6 +192,118 @@ def figure_confidence_intervals(bootstrap: pd.DataFrame) -> None:
     viz.save(fig, "phase5_ap_confidence_intervals")
 
 
+def figure_operating_points(results: pd.DataFrame) -> None:
+    """Precision-recall curve per dataset, with each threshold policy marked.
+
+    Shows what the policies actually buy: the curve is a property of the model's
+    ranking (and so identical across policies), while the marked points are the
+    operating points the policies select on it. Separating the two is the whole
+    argument of Decision 8 - a threshold moves you along a fixed curve, it does
+    not make the model better.
+    """
+    from sklearn.metrics import precision_recall_curve
+
+    model = "random_forest"
+    datasets = sorted(results["dataset"].unique())
+    fig, axes = plt.subplots(1, len(datasets), figsize=(16, 4.2), sharey=True)
+
+    marker_colors = dict(zip(THRESHOLD_POLICIES, LINE_COLORS, strict=False))
+
+    for ax, dataset in zip(np.atleast_1d(axes), datasets, strict=True):
+        oof = read_oof(dataset, DUPLICATE_POLICY_PRIMARY, model)
+        y = oof["y_true"].to_numpy()
+        scores = oof["score"].to_numpy()
+
+        precision, recall, _ = precision_recall_curve(y, scores)
+        ax.plot(recall, precision, color=viz.INK_SECONDARY, linewidth=1.6,
+                label="PR curve (ranking)")
+        baseline = float(y.mean())
+        ax.axhline(baseline, color=viz.INK_MUTED, linestyle="--", linewidth=1.0)
+
+        subset = results[(results["dataset"] == dataset)
+                         & (results["model"] == model)
+                         & (results["duplicate_policy"] == DUPLICATE_POLICY_PRIMARY)]
+        for _, row in subset.iterrows():
+            policy = row["threshold_policy"]
+            ax.scatter(row["cv_recall_mean"], row["cv_precision_mean"], s=54,
+                       color=marker_colors.get(policy, viz.INK_MUTED),
+                       edgecolors=viz.SURFACE, linewidths=1.2, zorder=4,
+                       label=policy)
+
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_title(dataset, fontsize=10)
+        ax.set_xlabel("recall")
+
+    np.atleast_1d(axes)[0].set_ylabel("precision")
+    handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
+    seen: dict = {}
+    for handle, label in zip(handles, labels, strict=True):
+        seen.setdefault(label, handle)
+    fig.legend(seen.values(), seen.keys(), loc="lower center", ncol=6,
+               fontsize=8, bbox_to_anchor=(0.5, -0.02))
+
+    fig.suptitle("Operating points on a fixed ranking: random forest, primary track",
+                 fontsize=12, fontweight="bold")
+    viz.annotate_source(
+        fig, "scripts/05_statistical_analysis.py  |  curve from pooled OOF scores; "
+             "markers are mean outer-fold operating points. Dashed line = no-skill "
+             "precision.")
+    fig.tight_layout(rect=(0, 0.08, 1, 0.93))
+    viz.save(fig, "phase5_operating_points")
+
+
+def figure_critical_difference(secondary: pd.DataFrame) -> None:
+    """Nemenyi critical-difference diagram, with its power stated on the figure.
+
+    Secondary evidence only. The CD bar is drawn to scale so the reader can see
+    directly that it spans most of the rank axis - which is what "underpowered at
+    N=5" means in practice.
+    """
+    frame = (secondary[["model", "mean_rank"]].drop_duplicates()
+             .sort_values("mean_rank").reset_index(drop=True))
+    critical_difference = float(secondary["nemenyi_critical_difference"].iloc[0])
+    n_datasets = int(secondary["n_datasets"].iloc[0])
+    n_models = int(secondary["n_models"].iloc[0])
+
+    fig, ax = plt.subplots(figsize=(10, 4.2))
+    ax.set_xlim(0.5, n_models + 0.5)
+    ax.set_ylim(0, len(frame) + 1.6)
+    ax.invert_yaxis()
+
+    for position, row in frame.iterrows():
+        y = position + 1
+        ax.plot([row["mean_rank"], row["mean_rank"]], [y - 0.3, y + 0.3],
+                color=viz.COLOR_NON_DEFECTIVE, linewidth=2.2)
+        ax.text(row["mean_rank"] + 0.08, y,
+                f"{row['model']}  ({row['mean_rank']:.2f})",
+                fontsize=8.5, va="center", color=viz.INK_PRIMARY)
+
+    # The CD bar, drawn to scale from the best mean rank.
+    best = float(frame["mean_rank"].min())
+    ax.annotate("", xy=(best, 0.5), xytext=(best + critical_difference, 0.5),
+                arrowprops={"arrowstyle": "<->", "color": viz.COLOR_DEFECTIVE,
+                            "linewidth": 2.0})
+    ax.text(best + critical_difference / 2, 0.28,
+            f"critical difference = {critical_difference:.2f}",
+            ha="center", fontsize=9, color=viz.COLOR_DEFECTIVE,
+            fontweight="bold")
+
+    ax.set_yticks([])
+    ax.set_xlabel("mean rank across datasets (1 = best average precision)")
+    ax.grid(axis="y", visible=False)
+    ax.set_title(
+        f"Nemenyi critical difference, k={n_models} models over N={n_datasets} "
+        "datasets - SECONDARY analysis", pad=10)
+    viz.annotate_source(
+        fig, "scripts/05_statistical_analysis.py  |  models closer together than "
+             "the bar are NOT separable by this test. At N=5 the bar spans most "
+             "of the axis: the design is underpowered, and silence here is not "
+             "evidence of equivalence.")
+    fig.tight_layout()
+    viz.save(fig, "phase5_critical_difference")
+
+
 # ---------------------------------------------------------------------------
 def main() -> int:
     ensure_directories()
@@ -326,6 +438,8 @@ def main() -> int:
     figure_threshold_curves(results)
     figure_threshold_policy_effect(results)
     figure_confidence_intervals(bootstrap)
+    figure_operating_points(results)
+    figure_critical_difference(secondary)
 
     # --- console ------------------------------------------------------------
     primary_track = results[results["duplicate_policy"] == DUPLICATE_POLICY_PRIMARY]
