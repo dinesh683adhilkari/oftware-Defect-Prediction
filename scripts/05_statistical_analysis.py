@@ -25,6 +25,7 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 
 from sdp import plotting as viz
 from sdp.config import (
@@ -70,13 +71,124 @@ from sdp.thresholds import apply_threshold
 LOGGER = get_logger("sdp.phase5.stats", log_file="05_statistical_analysis.log")
 
 PRIMARY = "cv_average_precision_mean"
+
+#: Checkpoints. The bootstrap is long-running; each completed unit is
+#: appended here and skipped on restart, so an interrupted run resumes
+#: instead of starting over. Deleting these forces a full recomputation.
+PARTIAL_BOOTSTRAP = TABLES_DIR / "phase5_bootstrap_ci.partial.csv"
+PARTIAL_PAIRWISE = TABLES_DIR / "phase5_pairwise_comparisons.partial.csv"
+
+
+def _load_partial(path, keys):
+    """Existing checkpoint rows, and the set of keys already computed."""
+    if not path.is_file():
+        return [], set()
+    frame = pd.read_csv(path)
+    rows = frame.to_dict("records")
+    done = {tuple(str(r[k]) for k in keys) for r in rows}
+    LOGGER.info("Resuming from %s: %d rows already computed.",
+                path.name, len(rows))
+    return rows, done
+
+
+def _save_partial(path, rows):
+    pd.DataFrame(rows).to_csv(path, index=False)
+
 LINE_COLORS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4")
+
+
+#: Units per parallel batch. Results are checkpointed after each batch, so an
+#: interruption costs at most one batch rather than the whole run.
+BATCH_SIZE = 16
+
+
+def _bootstrap_unit(dataset, duplicate_policy, model, metric_name):
+    """One (config, metric) bootstrap: naive and cluster intervals.
+
+    Runs in a worker process. Deterministic: the seed is the frozen RANDOM_SEED,
+    so the result is independent of scheduling.
+    """
+    statistic = (average_precision_from_oof if metric_name == "average_precision"
+                 else ap_lift_from_oof)
+    oof = read_oof(dataset, duplicate_policy, model)
+    clusters = cluster_ids_for(dataset, duplicate_policy, oof)
+    naive = bootstrap_metric(oof, statistic,
+                             n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
+    clustered = bootstrap_metric(oof, statistic, cluster_ids=clusters,
+                                 n_resamples=BOOTSTRAP_N_RESAMPLES,
+                                 seed=RANDOM_SEED)
+    return {
+        "dataset": dataset, "duplicate_policy": duplicate_policy,
+        "model": model, "metric": metric_name,
+        "estimate": naive.estimate,
+        "instance_lower": naive.lower, "instance_upper": naive.upper,
+        "instance_width": naive.upper - naive.lower,
+        "cluster_lower": clustered.lower, "cluster_upper": clustered.upper,
+        "cluster_width": clustered.upper - clustered.lower,
+        "n_instances": naive.n_units, "n_clusters": clustered.n_units,
+        "ap_baseline": float(oof["y_true"].mean()),
+        "n_resamples": BOOTSTRAP_N_RESAMPLES,
+        "confidence_level": naive.confidence_level,
+    }
+
+
+def _pairwise_unit(dataset, duplicate_policy, model_a, model_b):
+    """One pre-declared comparison: paired instance and cluster bootstraps."""
+    oof_a = read_oof(dataset, duplicate_policy, model_a)
+    oof_b = read_oof(dataset, duplicate_policy, model_b)
+    clusters = cluster_ids_for(dataset, duplicate_policy, oof_a)
+
+    interval, p_value = paired_bootstrap_difference(
+        oof_a, oof_b, average_precision_from_oof,
+        n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
+    clustered, cluster_p = paired_bootstrap_difference(
+        oof_a, oof_b, average_precision_from_oof, cluster_ids=clusters,
+        n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
+    lift, _ = paired_bootstrap_difference(
+        oof_a, oof_b, ap_lift_from_oof,
+        n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
+
+    return {
+        "dataset": dataset, "duplicate_policy": duplicate_policy,
+        "model_a": model_a, "model_b": model_b,
+        "delta_ap": interval.estimate,
+        "instance_lower": interval.lower, "instance_upper": interval.upper,
+        "cluster_lower": clustered.lower, "cluster_upper": clustered.upper,
+        "delta_ap_lift": lift.estimate,
+        "lift_lower": lift.lower, "lift_upper": lift.upper,
+        "cliffs_delta": cliffs_delta(
+            oof_a.loc[oof_a["y_true"] == 1, "score"].to_numpy(),
+            oof_a.loc[oof_a["y_true"] == 0, "score"].to_numpy()),
+        "p_instance": p_value, "p_cluster": cluster_p,
+        "excludes_zero_instance": bool(interval.lower > 0 or interval.upper < 0),
+        "excludes_zero_cluster": bool(clustered.lower > 0 or clustered.upper < 0),
+    }
+
+
+def _run_batched(tasks, worker, rows, path, label):
+    """Run tasks in parallel batches, checkpointing after each batch."""
+    for start in range(0, len(tasks), BATCH_SIZE):
+        batch = tasks[start:start + BATCH_SIZE]
+        results = Parallel(n_jobs=-1, prefer="processes")(
+            delayed(worker)(*task) for task in batch)
+        rows.extend(results)
+        _save_partial(path, rows)
+        LOGGER.info("%s: %d/%d units complete", label,
+                    min(start + BATCH_SIZE, len(tasks)), len(tasks))
+    return rows
 
 
 def load_results() -> pd.DataFrame:
     frame = pd.read_csv(MODEL_RESULTS_CSV)
     validate_results_frame(frame)
     return frame
+
+
+def read_oof_exists(dataset: str, duplicate_policy: str, model: str) -> bool:
+    """Whether an OOF artefact exists, without reading it."""
+    from sdp.experiment import oof_path
+
+    return oof_path(dataset, duplicate_policy, model).is_file()
 
 
 def cluster_ids_for(dataset: str, duplicate_policy: str,
@@ -332,94 +444,54 @@ def main() -> int:
     results.to_csv(TABLES_DIR / "phase5_threshold_metrics.csv", index=False)
 
     # --- 2. bootstrap intervals -------------------------------------------
-    rows = []
-    for duplicate_policy in DUPLICATE_POLICIES:
-        for dataset in sorted(results["dataset"].unique()):
-            for model in MODEL_ORDER:
-                try:
-                    oof = read_oof(dataset, duplicate_policy, model)
-                except FileNotFoundError:
-                    continue
-                clusters = cluster_ids_for(dataset, duplicate_policy, oof)
-                for name, statistic in (("average_precision",
-                                         average_precision_from_oof),
-                                        ("ap_lift", ap_lift_from_oof)):
-                    naive = bootstrap_metric(
-                        oof, statistic, n_resamples=BOOTSTRAP_N_RESAMPLES,
-                        seed=RANDOM_SEED)
-                    clustered = bootstrap_metric(
-                        oof, statistic, cluster_ids=clusters,
-                        n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
-                    rows.append({
-                        "dataset": dataset, "duplicate_policy": duplicate_policy,
-                        "model": model, "metric": name,
-                        "estimate": naive.estimate,
-                        "instance_lower": naive.lower,
-                        "instance_upper": naive.upper,
-                        "instance_width": naive.upper - naive.lower,
-                        "cluster_lower": clustered.lower,
-                        "cluster_upper": clustered.upper,
-                        "cluster_width": clustered.upper - clustered.lower,
-                        "n_instances": naive.n_units,
-                        "n_clusters": clustered.n_units,
-                        "ap_baseline": float(oof["y_true"].mean()),
-                        "n_resamples": BOOTSTRAP_N_RESAMPLES,
-                        "confidence_level": naive.confidence_level,
-                    })
+    boot_keys = ("dataset", "duplicate_policy", "model", "metric")
+    rows, boot_done = _load_partial(PARTIAL_BOOTSTRAP, boot_keys)
+    tasks = [
+        (dataset, duplicate_policy, model, metric)
+        for duplicate_policy in DUPLICATE_POLICIES
+        for dataset in sorted(results["dataset"].unique())
+        for model in MODEL_ORDER
+        for metric in ("average_precision", "ap_lift")
+        if (dataset, duplicate_policy, model, metric) not in boot_done
+        and read_oof_exists(dataset, duplicate_policy, model)
+    ]
+    LOGGER.info("Bootstrap: %d units to compute (%d already done).",
+                len(tasks), len(boot_done))
+    rows = _run_batched(tasks, _bootstrap_unit, rows, PARTIAL_BOOTSTRAP,
+                        "bootstrap")
     bootstrap = pd.DataFrame(rows)
     bootstrap.to_csv(TABLES_DIR / "phase5_bootstrap_ci.csv", index=False)
 
     # --- 3. the four pre-declared comparisons ------------------------------
-    comparisons = []
-    for duplicate_policy in DUPLICATE_POLICIES:
-        for dataset in sorted(results["dataset"].unique()):
-            raw_p: list[float] = []
-            staged: list[dict] = []
-            for model_a, model_b in PRE_DECLARED_COMPARISONS:
-                try:
-                    oof_a = read_oof(dataset, duplicate_policy, model_a)
-                    oof_b = read_oof(dataset, duplicate_policy, model_b)
-                except FileNotFoundError:
-                    continue
-                clusters = cluster_ids_for(dataset, duplicate_policy, oof_a)
-                interval, p_value = paired_bootstrap_difference(
-                    oof_a, oof_b, average_precision_from_oof,
-                    n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
-                clustered, cluster_p = paired_bootstrap_difference(
-                    oof_a, oof_b, average_precision_from_oof,
-                    cluster_ids=clusters,
-                    n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
-                lift, _ = paired_bootstrap_difference(
-                    oof_a, oof_b, ap_lift_from_oof,
-                    n_resamples=BOOTSTRAP_N_RESAMPLES, seed=RANDOM_SEED)
-                staged.append({
-                    "dataset": dataset, "duplicate_policy": duplicate_policy,
-                    "model_a": model_a, "model_b": model_b,
-                    "delta_ap": interval.estimate,
-                    "instance_lower": interval.lower,
-                    "instance_upper": interval.upper,
-                    "cluster_lower": clustered.lower,
-                    "cluster_upper": clustered.upper,
-                    "delta_ap_lift": lift.estimate,
-                    "lift_lower": lift.lower, "lift_upper": lift.upper,
-                    "cliffs_delta": cliffs_delta(
-                        oof_a.loc[oof_a["y_true"] == 1, "score"].to_numpy(),
-                        oof_a.loc[oof_a["y_true"] == 0, "score"].to_numpy()),
-                    "p_instance": p_value,
-                    "p_cluster": cluster_p,
-                    "excludes_zero_instance": bool(
-                        interval.lower > 0 or interval.upper < 0),
-                    "excludes_zero_cluster": bool(
-                        clustered.lower > 0 or clustered.upper < 0),
-                })
-                raw_p.append(p_value)
-            if staged:
-                for record, adjusted in zip(staged, holm_adjust(raw_p),
-                                            strict=True):
-                    record["p_holm"] = adjusted
-                comparisons.extend(staged)
+    pair_keys = ("dataset", "duplicate_policy", "model_a", "model_b")
+    comparisons, pair_done = _load_partial(PARTIAL_PAIRWISE, pair_keys)
+    pair_tasks = [
+        (dataset, duplicate_policy, model_a, model_b)
+        for duplicate_policy in DUPLICATE_POLICIES
+        for dataset in sorted(results["dataset"].unique())
+        for model_a, model_b in PRE_DECLARED_COMPARISONS
+        if (dataset, duplicate_policy, model_a, model_b) not in pair_done
+        and read_oof_exists(dataset, duplicate_policy, model_a)
+        and read_oof_exists(dataset, duplicate_policy, model_b)
+    ]
+    LOGGER.info("Pairwise: %d comparisons to compute (%d already done).",
+                len(pair_tasks), len(pair_done))
+    comparisons = _run_batched(pair_tasks, _pairwise_unit, comparisons,
+                               PARTIAL_PAIRWISE, "pairwise")
     pairwise = pd.DataFrame(comparisons)
+
+    # Holm is applied at the end, over the assembled table, because it needs all
+    # four pre-declared comparisons for a group - which a resumed run cannot
+    # guarantee mid-flight. Grouping by (dataset, duplicate_policy) keeps the
+    # family exactly as Decision 9 declared it.
+    if not pairwise.empty:
+        pairwise["p_holm"] = (
+            pairwise.groupby(["dataset", "duplicate_policy"])["p_instance"]
+            .transform(lambda s: pd.Series(holm_adjust(list(s)), index=s.index))
+        )
     pairwise.to_csv(TABLES_DIR / "phase5_pairwise_comparisons.csv", index=False)
+    PARTIAL_BOOTSTRAP.unlink(missing_ok=True)
+    PARTIAL_PAIRWISE.unlink(missing_ok=True)
 
     # --- 4. secondary: Friedman / Nemenyi -----------------------------------
     primary_rows = results[

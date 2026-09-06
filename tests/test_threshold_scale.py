@@ -199,3 +199,41 @@ class TestStoredResults:
         assert summary.notna().all().all()
         for column in summary.columns:
             assert (summary[column] >= -1).all() and (summary[column] <= 1).all()
+
+
+# ---------------------------------------------------------------------------
+# The fixed policy must mean the estimator's OWN default rule
+# ---------------------------------------------------------------------------
+def test_fixed_policy_is_scale_aware() -> None:
+    """0.5 on a signed margin is not a neutral cutoff.
+
+    Regression test for a real defect: `fixed_0.5` applied 0.5 to the SVM's
+    decision-function margin, which is far stricter than `SVC.predict`
+    (margin >= 0) and understated SVM recall on four datasets.
+    """
+    from sdp.thresholds import NEUTRAL_CUTOFF, select_threshold
+
+    y = np.array([0, 1, 0, 1])
+    scores = np.array([-1.0, 0.4, -0.6, 0.9])
+
+    assert select_threshold(y, scores, "fixed_0.5", SCALE_PROBABILITY) == 0.5
+    assert select_threshold(y, scores, "fixed_0.5", SCALE_DECISION_FUNCTION) == 0.0
+    assert NEUTRAL_CUTOFF[SCALE_PROBABILITY] == 0.5
+    assert NEUTRAL_CUTOFF[SCALE_DECISION_FUNCTION] == 0.0
+
+
+def test_fixed_policy_reproduces_the_estimator_decision_rule() -> None:
+    """For each scale, fixed_0.5 must agree with the estimator's own predict()."""
+    from sklearn.svm import SVC
+
+    from sdp.thresholds import apply_threshold, select_threshold
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(80, 3))
+    y = (X[:, 0] > 0).astype(int)
+    model = SVC(kernel="rbf").fit(X, y)
+
+    margins = model.decision_function(X)
+    threshold = select_threshold(y, margins, "fixed_0.5", SCALE_DECISION_FUNCTION)
+    np.testing.assert_array_equal(apply_threshold(margins, threshold),
+                                  model.predict(X))

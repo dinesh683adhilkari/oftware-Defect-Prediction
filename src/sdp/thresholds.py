@@ -27,7 +27,8 @@ Criteria
 ``f1_max``       reported alongside, being the conventional choice
 ``budget_top10`` flag the highest-scoring 10% of modules
 ``budget_top20`` flag the highest-scoring 20% of modules
-``fixed_0.5``    the Phase 4 default, retained so its rows stay describable
+``fixed_0.5``    the estimator's own default rule (0.5 on a probability,
+                 0.0 on a decision-function margin) - the Phase 4 baseline
 
 The budget criteria exist because they map onto the decision an engineering team
 actually makes: how much review effort to allocate. They need no optimisation -
@@ -43,6 +44,7 @@ from __future__ import annotations
 import numpy as np
 from sklearn.metrics import f1_score, matthews_corrcoef
 
+from sdp.models import SCALE_DECISION_FUNCTION, SCALE_PROBABILITY
 from sdp.policy import (
     THRESHOLD_BUDGET_10,
     THRESHOLD_BUDGET_20,
@@ -97,10 +99,18 @@ def apply_threshold(scores: np.ndarray, threshold: float) -> np.ndarray:
     return (np.asarray(scores, dtype="float64") >= threshold).astype(int)
 
 
+#: The neutral cutoff for each score scale - the estimator's own decision rule.
+NEUTRAL_CUTOFF: dict[str, float] = {
+    SCALE_PROBABILITY: 0.5,          # predict_proba >= 0.5
+    SCALE_DECISION_FUNCTION: 0.0,    # decision_function >= 0, i.e. SVC.predict
+}
+
+
 def select_threshold(
     y_true: np.ndarray,
     scores: np.ndarray,
     policy: str,
+    scale: str = SCALE_PROBABILITY,
 ) -> float:
     """Choose a threshold from *training-fold* scores under one policy.
 
@@ -113,9 +123,12 @@ def select_threshold(
 
     Notes
     -----
-    ``fixed_0.5`` returns 0.5 unconditionally. It is not a selection at all,
-    which is precisely why Phase 4's threshold-dependent metrics were
-    uninterpretable.
+    ``fixed_0.5`` performs no selection at all - which is precisely why Phase 4's
+    threshold-dependent metrics were uninterpretable. It returns the estimator's
+    OWN default rule for the given ``scale``: 0.5 for a probability, 0.0 for a
+    decision-function margin. Applying 0.5 to a signed margin is not a neutral
+    cutoff and is not what ``SVC.predict`` does; doing so understated SVM recall
+    (KC2 0.318 -> 0.224) until it was corrected.
 
     The budget policies return a score quantile, so the flagged fraction is
     fixed by construction rather than optimised. Note that the realised fraction
@@ -133,12 +146,15 @@ def select_threshold(
     scores = np.asarray(scores, dtype="float64").ravel()
 
     if policy == THRESHOLD_FIXED:
-        return 0.5
+        # The estimator's own default rule, which depends on the score scale.
+        # 0.5 on a signed margin is not a neutral cutoff and is not what
+        # SVC.predict does; using it there understated SVM recall.
+        return NEUTRAL_CUTOFF[scale]
 
     if policy in BUDGET_FRACTIONS:
         fraction = BUDGET_FRACTIONS[policy]
         if scores.size == 0:
-            return 0.5
+            return NEUTRAL_CUTOFF[scale]
         # The (1 - fraction) quantile: everything at or above it is flagged.
         return float(np.quantile(scores, 1.0 - fraction))
 
@@ -146,11 +162,11 @@ def select_threshold(
     if scores.size == 0 or len(np.unique(y_true)) < 2:
         # Degenerate inner fold (e.g. the majority baseline emits one constant
         # score). No criterion is defined; fall back to the neutral cut-point
-        # rather than inventing an optimum.
-        return 0.5
+        # for this scale rather than inventing an optimum.
+        return NEUTRAL_CUTOFF[scale]
 
     best_value = -np.inf
-    best_threshold = 0.5
+    best_threshold = NEUTRAL_CUTOFF[scale]
     for candidate in _candidates(scores):
         value = _criterion_value(policy, y_true, apply_threshold(scores, candidate))
         # Strict > keeps the FIRST (lowest) candidate among ties.

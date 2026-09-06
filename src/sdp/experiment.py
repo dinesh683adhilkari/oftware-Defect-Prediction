@@ -368,8 +368,10 @@ def nested_cross_validate(
                 inner_scores[inner_validate] = scores
 
         # --- 2. thresholds, from inner scores alone ------------------------
+        scale = score_scale(model)
         fold_thresholds = {
-            policy: select_threshold(y_outer.to_numpy(), inner_scores, policy)
+            policy: select_threshold(y_outer.to_numpy(), inner_scores, policy,
+                                     scale=scale)
             for policy in threshold_policies
         }
 

@@ -185,13 +185,17 @@ class TestResultsTable:
         validate_results_frame(self._load())
 
     def test_the_full_grid_is_present_and_succeeded(self) -> None:
+        """Phase 5 emits one row per threshold policy: 90 cells x 5 = 450."""
         frame = self._load()
         if len(frame) < 90:
             pytest.skip("partial run (smoke or filtered)")
-        assert len(frame) == 90
+        assert len(frame) == 450
         assert frame["dataset"].nunique() == 5
         assert frame["duplicate_policy"].nunique() == 2
         assert frame["model"].nunique() == 9
+        assert frame["threshold_policy"].nunique() == 5
+        cells = frame.groupby(["dataset", "duplicate_policy", "model"]).ngroups
+        assert cells == 90
         assert (frame["status"] == "ok").all()
 
     def test_the_test_set_was_never_unsealed(self) -> None:
@@ -206,13 +210,33 @@ class TestResultsTable:
         )
 
     def test_the_majority_baseline_has_no_ranking_skill_anywhere(self) -> None:
-        """The empirical form of the AP-baseline property, on the real grid."""
+        """The empirical form of the AP-baseline property, on the real grid.
+
+        AP lift must be exactly 1.0 for EVERY threshold policy, because average
+        precision is threshold-free: no cutoff can create ranking skill that the
+        constant score does not have. That is the invariant worth pinning.
+
+        The threshold-DEPENDENT metrics are checked only under ``fixed_0.5``.
+        Under a selected threshold the majority classifier flags every module -
+        its score is constant, so any quantile or maximising criterion lands at
+        or below it - giving recall 1.0 rather than 0.0. That is correct
+        degenerate behaviour, reported via realised_positive_rate, not a defect.
+        """
         frame = self._load()
         baseline = frame[frame["model"] == "majority"]
         if baseline.empty:
             pytest.skip("majority baseline not in this run")
+
         np.testing.assert_allclose(
             baseline["cv_ap_lift_mean"].to_numpy(), 1.0, atol=1e-6
         )
-        assert (baseline["cv_recall_mean"] == 0.0).all()
-        assert (baseline["cv_f1_mean"] == 0.0).all()
+
+        fixed = baseline[baseline["threshold_policy"] == "fixed_0.5"]
+        assert not fixed.empty
+        assert (fixed["cv_recall_mean"] == 0.0).all()
+        assert (fixed["cv_f1_mean"] == 0.0).all()
+
+        selected = baseline[baseline["threshold_policy"] != "fixed_0.5"]
+        assert (selected["realised_positive_rate_mean"] == 1.0).all(), (
+            "a constant score should flag everything once a threshold is selected"
+        )
