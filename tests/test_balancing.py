@@ -477,18 +477,54 @@ def test_oof_paths_are_distinct_per_balancing_strategy() -> None:
 
 
 @pytest.mark.requires_data
-def test_a_balanced_run_does_not_touch_the_phase5_artefact() -> None:
+def test_a_balanced_run_does_not_touch_the_phase5_artefact(tmp_path, monkeypatch) -> None:
+    """A balanced run must write beside the Phase 5 artefact, never over it.
+
+    The whole test runs inside a redirected OOF directory. An earlier version
+    wrote into the real one and deleted the file afterwards to tidy up - which
+    silently destroyed a genuine Phase 6 grid artefact every time the suite ran.
+    A test that has to clean up inside a results directory is a test pointed at
+    the wrong directory.
+    """
+    from sdp import experiment
     from sdp.datasets import sha256_of
     from sdp.experiment import oof_path
 
-    phase5 = oof_path("KC2", DUPLICATE_POLICY_PRIMARY, "decision_tree")
-    if not phase5.is_file():
+    real_phase5 = oof_path("KC2", DUPLICATE_POLICY_PRIMARY, "decision_tree")
+    if not real_phase5.is_file():
         pytest.skip("Phase 5 OOF artefact not present")
-    before = sha256_of(phase5)
+
+    # oof_path reads this module global at call time, so redirecting it sends
+    # both the run and the assertions into the sandbox.
+    monkeypatch.setattr(experiment, "OOF_DIR", tmp_path)
+    sandboxed = oof_path("KC2", DUPLICATE_POLICY_PRIMARY, "decision_tree")
+    assert sandboxed.parent == tmp_path, "the redirect did not take effect"
+    sandboxed.write_bytes(real_phase5.read_bytes())
+
+    before = sha256_of(sandboxed)
     run_configuration_nested("KC2", DUPLICATE_POLICY_PRIMARY, "decision_tree",
                              balancing=BALANCING_SMOTE, persist_oof=True)
-    assert sha256_of(phase5) == before, "a Phase 6 run overwrote a Phase 5 artefact"
+
+    assert sha256_of(sandboxed) == before, "a Phase 6 run overwrote a Phase 5 artefact"
     written = oof_path("KC2", DUPLICATE_POLICY_PRIMARY, "decision_tree",
                        BALANCING_SMOTE)
     assert written.is_file()
-    written.unlink()
+    assert written != sandboxed
+
+
+@pytest.mark.requires_data
+def test_the_suite_never_writes_into_the_real_oof_directory() -> None:
+    """The 340 grid artefacts are evidence, and no test may modify them.
+
+    This pins the count so that a future test which persists out-of-fold
+    predictions without redirecting the directory fails here rather than
+    quietly corrupting the substrate every Phase 6 statistic is computed from.
+    """
+    from sdp.experiment import OOF_DIR
+
+    if not OOF_DIR.is_dir():
+        pytest.skip("no OOF directory")
+    present = sorted(p.name for p in OOF_DIR.glob("*.csv"))
+    assert len(present) == 340, (
+        f"expected the 340 Phase 6 artefacts, found {len(present)}; "
+        "a test or script has written into or deleted from experiments/oof/")

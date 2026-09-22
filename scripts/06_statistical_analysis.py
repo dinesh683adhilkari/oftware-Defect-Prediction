@@ -224,7 +224,9 @@ def figure_delta_by_strategy(effects: pd.DataFrame) -> None:
                      & (effects["balancing"] != BALANCING_NONE)]
     strategies = [s for s in BALANCING_STRATEGIES if s != BALANCING_NONE]
 
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(12.5, 4.6))
+    # Shared y-axis: the two tracks are meant to be read against each other, and
+    # independent scales would make a smaller effect look like a larger one.
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(12.5, 4.6), sharey=True)
     for ax, policy, title in ((ax_l, DUPLICATE_POLICY_PRIMARY, "Primary track"),
                               (ax_r, DUPLICATE_POLICY_SENSITIVITY,
                                "Sensitivity track (exact duplicates removed)")):
@@ -386,19 +388,26 @@ def figure_primary_vs_sensitivity(contrasts: pd.DataFrame) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--contrasts-only", action="store_true")
+    parser.add_argument("--figures-only", action="store_true",
+                        help="redraw from the saved tables without bootstrapping")
     args = parser.parse_args()
 
     ensure_directories()
     viz.apply_style()
 
-    effects = strategy_effects()
-    effects.to_csv(TABLES_DIR / "phase6_strategy_effects.csv", index=False)
-    LOGGER.info("Strategy effects: %d rows (%d fitted).",
-                len(effects), int((effects["status"] == "ok").sum()))
+    comparisons_path = TABLES_DIR / "phase6_statistical_comparisons.csv"
+    if args.figures_only:
+        effects = pd.read_csv(TABLES_DIR / "phase6_strategy_effects.csv")
+        contrasts = pd.read_csv(comparisons_path)
+    else:
+        effects = strategy_effects()
+        effects.to_csv(TABLES_DIR / "phase6_strategy_effects.csv", index=False)
+        LOGGER.info("Strategy effects: %d rows (%d fitted).",
+                    len(effects), int((effects["status"] == "ok").sum()))
 
-    contrasts = run_contrasts()
-    contrasts.to_csv(TABLES_DIR / "phase6_statistical_comparisons.csv", index=False)
-    PARTIAL.unlink(missing_ok=True)
+        contrasts = run_contrasts()
+        contrasts.to_csv(comparisons_path, index=False)
+        PARTIAL.unlink(missing_ok=True)
 
     if args.contrasts_only:
         return 0
