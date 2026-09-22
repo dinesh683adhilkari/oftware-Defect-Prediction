@@ -372,6 +372,82 @@ DECISIONS: tuple[Decision, ...] = (
             "phase3_eda_report.md section 9.1"
         ),
     ),
+    Decision(
+        number=11,
+        title="Hyperparameter tuning",
+        decision=(
+            "Phase 7 tunes exactly seven model x balancing candidates - six "
+            "confirmatory (random_forest, hist_gradient_boosting, "
+            "logistic_regression, gradient_boosting, xgboost and svm, each with "
+            "balancing=none) and one EXPLORATORY (hist_gradient_boosting with "
+            "SMOTE) - across the five datasets and both duplicate policies, "
+            "giving 70 cells. Each estimator has a bounded, pre-declared search "
+            "space enumerated in sdp.tuning.SEARCH_SPACES; the candidate list is "
+            "generated deterministically from seed 42 and is frozen before the "
+            "grid runs. Selection is by mean inner-fold average precision, ties "
+            "broken by candidate order. Tuning is nested: within each outer "
+            "training fold an inner 5-fold search selects a configuration, that "
+            "configuration's inner out-of-fold scores then select the five frozen "
+            "thresholds, and the configuration is refitted on the whole outer "
+            "training fold and scored ONCE on the untouched outer validation "
+            "fold. Hyperparameters are selected per outer fold and are NEVER "
+            "collapsed into one global choice; their stability across folds is "
+            "measured and reported instead. The primary estimand is paired "
+            "delta AP = AP(tuned) - AP(untuned) on identical out-of-fold "
+            "observations. The confirmatory family is dataset x duplicate_policy "
+            "(10 families, m = 6); the exploratory candidate is reported outside "
+            "that family and is never counted in it. The feature set remains "
+            "frozen at all 21 metrics, the seed remains 42, Phase 5 and Phase 6 "
+            "out-of-fold artefacts are never overwritten - Phase 7 writes to a "
+            "separate directory - and no Phase 7 result evaluates the sealed "
+            "test set."
+        ),
+        rationale=(
+            "Phases 4-6 compared models and balancing strategies at library "
+            "defaults, so every conclusion so far is a statement about default "
+            "configurations. RQ4 asks whether that understates what these models "
+            "can do. Tuning must be nested because selecting a configuration on "
+            "the same fold used to report its score is the most common source of "
+            "optimistic bias in this literature; the outer fold therefore "
+            "estimates the performance of the TUNING PROCEDURE, which is the "
+            "quantity a practitioner would actually obtain. Per-fold selection "
+            "follows from that: collapsing to one global configuration would "
+            "require choosing it on data that also produces the reported score. "
+            "The search objective is average precision because it is "
+            "threshold-free - optimising a thresholded metric would make the "
+            "hyperparameter choice depend on the cutoff, which Decision 8 "
+            "separates deliberately. The candidate set is restricted rather than "
+            "exhaustive because Phase 6 supplies the evidence for it: none is "
+            "the default balancing strategy, class_weight and random_oversample "
+            "were beaten significantly and never won, and the only positive "
+            "descriptive signal (hist_gradient_boosting with SMOTE) had no "
+            "Holm-significant advantage and an 86.72% synthetic integrality "
+            "violation rate, which is why it is carried as exploratory rather "
+            "than confirmatory."
+        ),
+        forbidden=(
+            "selecting hyperparameters using outer validation performance",
+            "including outer validation rows in any inner search fold",
+            "tuning the decision threshold as a hyperparameter",
+            "optimising the search on a threshold-dependent metric",
+            "averaging thresholds across outer folds",
+            "collapsing per-fold hyperparameters into one global choice and "
+            "reporting the outer folds as if they had validated it",
+            "adding a model, balancing strategy or search-space value after "
+            "seeing results",
+            "promoting the exploratory candidate into the confirmatory family",
+            "applying BH-FDR or any correction other than per-family Holm to the "
+            "primary tuned-vs-untuned comparisons",
+            "introducing a practical-significance cutoff",
+            "overwriting any Phase 5 or Phase 6 out-of-fold artefact",
+            "feature selection, feature engineering, cross-project validation, "
+            "SHAP, or final test evaluation",
+        ),
+        evidence=(
+            "phase6_balancing_analysis.md sections 4, 5, 7, 9 and 11; "
+            "phase5_threshold_and_statistics_report.md sections 2 and 5"
+        ),
+    ),
 )
 
 DECISIONS_BY_NUMBER: dict[int, Decision] = {d.number: d for d in DECISIONS}
@@ -703,3 +779,122 @@ def policy_summary() -> dict[str, object]:
         "duplicate_policies": list(DUPLICATE_POLICIES),
         "decisions": {d.number: d.title for d in DECISIONS},
     }
+
+
+# ---------------------------------------------------------------------------
+# Decision 11, operationalised
+# ---------------------------------------------------------------------------
+#: Roles a Phase 7 candidate can hold. CONFIRMATORY candidates were chosen
+#: before the grid ran and carry the Holm correction; the EXPLORATORY candidate
+#: is reported beside them but is never counted in the confirmatory family,
+#: because Phase 6 gave it descriptive support without a Holm-significant
+#: advantage, and its synthetic observations violate integrality in 86.72% of
+#: cases. Promoting it after seeing Phase 7 results would be exactly the
+#: after-the-fact family change Decision 9 forbids.
+ROLE_CONFIRMATORY: str = "confirmatory"
+ROLE_EXPLORATORY: str = "exploratory"
+TUNING_ROLES: tuple[str, ...] = (ROLE_CONFIRMATORY, ROLE_EXPLORATORY)
+
+
+@dataclass(frozen=True)
+class TuningCandidate:
+    """One model x balancing combination admitted to Phase 7."""
+
+    model: str
+    balancing: str
+    role: str
+    rationale: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.model}__{self.balancing}"
+
+
+#: The closed Phase 7 candidate set. Six confirmatory plus one exploratory.
+#: Every member is justified by Phase 6 evidence, not by convenience: `none` is
+#: the default balancing strategy because no balanced contrast in 250 beat it,
+#: and `knn`, `decision_tree` and `majority` are absent because a tuned
+#: baseline is not a baseline and the two remaining models had no positive
+#: signal worth the fits.
+PHASE7_CANDIDATES: tuple[TuningCandidate, ...] = (
+    TuningCandidate(
+        "random_forest", BALANCING_NONE, ROLE_CONFIRMATORY,
+        "Strongest default ranker on JM1; Phase 6 showed it is harmed by every "
+        "balancing strategy (5 of 6 Holm survivors), so it is tuned unbalanced.",
+    ),
+    TuningCandidate(
+        "hist_gradient_boosting", BALANCING_NONE, ROLE_CONFIRMATORY,
+        "Best mean delta AP of any model in Phase 6 and the most responsive to "
+        "configuration; the unbalanced arm is the confirmatory one.",
+    ),
+    TuningCandidate(
+        "logistic_regression", BALANCING_NONE, ROLE_CONFIRMATORY,
+        "Interpretable linear reference; regularisation strength is the one "
+        "hyperparameter most likely to matter on 21 collinear metrics.",
+    ),
+    TuningCandidate(
+        "gradient_boosting", BALANCING_NONE, ROLE_CONFIRMATORY,
+        "Classic boosting; included so the boosting family is represented by "
+        "more than its histogram variants.",
+    ),
+    TuningCandidate(
+        "xgboost", BALANCING_NONE, ROLE_CONFIRMATORY,
+        "Most widely tuned estimator in this literature; omitting it would make "
+        "the negative result easy to dismiss.",
+    ),
+    TuningCandidate(
+        "svm", BALANCING_NONE, ROLE_CONFIRMATORY,
+        "The only decision_function model in the set, and the one whose "
+        "defaults (C=1, gamma='scale') are least likely to suit these features.",
+    ),
+    TuningCandidate(
+        "hist_gradient_boosting", BALANCING_SMOTE, ROLE_EXPLORATORY,
+        "Phase 6's only positive model x strategy signal (mean delta AP "
+        "+0.0107, 7 of 10 cells positive) - but Holm-significant nowhere, and "
+        "the post-hoc best of 25 combinations. Carried to be tested, not "
+        "believed.",
+    ),
+)
+
+#: The confirmatory multiplicity family for Phase 7, matching Decision 10's
+#: shape so the two phases are read the same way.
+TUNING_FAMILY_KEYS: tuple[str, ...] = ("dataset", "duplicate_policy")
+TUNING_MULTIPLICITY_CORRECTION: str = "holm_within_dataset_x_duplicate_policy"
+
+#: m for Holm within each family: the six confirmatory candidates. The
+#: exploratory candidate is excluded by design, so m is 6 and not 7.
+TUNING_COMPARISONS_PER_FAMILY: int = 6
+
+#: The single pre-declared contrast shape: a tuned candidate against the same
+#: model and balancing strategy at library defaults, on identical out-of-fold
+#: observations.
+PRE_DECLARED_TUNING_CONTRAST: str = "tuned_vs_default"
+
+
+class TuningError(ValueError):
+    """Raised when a candidate outside the frozen Phase 7 set is requested."""
+
+
+def confirmatory_candidates() -> tuple[TuningCandidate, ...]:
+    """The six candidates that carry the Holm correction."""
+    return tuple(c for c in PHASE7_CANDIDATES if c.role == ROLE_CONFIRMATORY)
+
+
+def exploratory_candidates() -> tuple[TuningCandidate, ...]:
+    return tuple(c for c in PHASE7_CANDIDATES if c.role == ROLE_EXPLORATORY)
+
+
+def validate_candidate(model: str, balancing: str) -> TuningCandidate:
+    """Reject any model x balancing pair outside the frozen Phase 7 set."""
+    for candidate in PHASE7_CANDIDATES:
+        if candidate.model == model and candidate.balancing == balancing:
+            return candidate
+    raise TuningError(
+        f"{model!r} with balancing {balancing!r} is not a Phase 7 candidate. "
+        f"The frozen set is {[c.key for c in PHASE7_CANDIDATES]}. Adding one "
+        f"requires updating {FREEZE_DOCUMENT} and sdp.policy, not an argument."
+    )
+
+
+def candidate_role(model: str, balancing: str) -> str:
+    return validate_candidate(model, balancing).role

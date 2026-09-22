@@ -80,6 +80,14 @@ FEATURE_CONFIG_ALL: str = "all_21_features"
 #: Phase 5 statistic and are reusable by Phases 6-11 without refitting.
 OOF_DIR: Path = EXPERIMENTS_DIR / "oof"
 
+#: Phase 7 writes here, and Phases 4-6 never do. A SEPARATE DIRECTORY rather
+#: than another filename component is deliberate: Phase 6 lost two Phase 5
+#: artefacts to a filename collision, and a suffix convention only protects
+#: what someone remembered to suffix. A tuned run cannot reach the untuned
+#: artefacts at all, because the function that addresses them is not the
+#: function it calls. Decision 11 forbids overwriting either set.
+TUNED_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_tuned"
+
 
 @dataclass
 class ExperimentRecord:
@@ -290,6 +298,44 @@ def read_oof(dataset: str, duplicate_policy: str, model: str,
     if not path.is_file():
         raise FileNotFoundError(
             f"{path} not found. Run: python scripts/05_run_thresholded_experiments.py"
+        )
+    return pd.read_csv(path)
+
+
+def tuned_oof_path(dataset: str, duplicate_policy: str, model: str,
+                   balancing: str = BALANCING_NONE) -> Path:
+    """Where Phase 7 persists one tuned cell's out-of-fold scores.
+
+    Same filename convention as `oof_path`, different directory. The paired
+    comparison that Phase 7 reports needs the tuned and untuned scores for the
+    same cell side by side, so the untuned artefact must still be there
+    afterwards - which is only guaranteed if nothing in Phase 7 can write to it.
+    """
+    stem = f"{dataset}__{duplicate_policy}__{model}"
+    if balancing != BALANCING_NONE:
+        stem = f"{stem}__{balancing}"
+    return TUNED_OOF_DIR / f"{stem}.csv"
+
+
+def write_tuned_oof(frame: pd.DataFrame, dataset: str, duplicate_policy: str,
+                    model: str, balancing: str = BALANCING_NONE) -> Path:
+    """Persist tuned out-of-fold scores, refusing to touch the untuned set."""
+    path = tuned_oof_path(dataset, duplicate_policy, model, balancing)
+    if OOF_DIR.resolve() in path.resolve().parents:
+        raise RuntimeError(
+            "refusing to write a tuned artefact into the Phase 5/6 directory"
+        )
+    TUNED_OOF_DIR.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(path, index=False, lineterminator="\n")
+    return path
+
+
+def read_tuned_oof(dataset: str, duplicate_policy: str, model: str,
+                   balancing: str = BALANCING_NONE) -> pd.DataFrame:
+    path = tuned_oof_path(dataset, duplicate_policy, model, balancing)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} not found. Run: python scripts/07_run_tuning_experiments.py"
         )
     return pd.read_csv(path)
 
