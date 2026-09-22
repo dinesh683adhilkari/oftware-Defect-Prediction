@@ -63,9 +63,15 @@ def imbalanced(n: int = 300, positive: int = 30) -> tuple[pd.DataFrame, pd.Serie
 # Decision 10 as frozen
 # ---------------------------------------------------------------------------
 def test_decision_10_is_frozen() -> None:
-    assert len(DECISIONS) == 10
+    """Decision 10 stays where it is as later phases append their own.
+
+    This asserts Decision 10's position and content, not the total number of
+    decisions - Phase 7 added Decision 11, and a count assertion here would
+    make every future phase look like a Phase 6 regression.
+    """
     assert DECISIONS[9].number == 10
     assert DECISIONS[9].title == "Class-imbalance handling"
+    assert len(DECISIONS) >= 10
 
 
 def test_balancing_set_is_closed_at_four() -> None:

@@ -55,10 +55,16 @@ FREEZE_PATH = PROJECT_ROOT / FREEZE_DOCUMENT
 # ---------------------------------------------------------------------------
 # The freeze itself
 # ---------------------------------------------------------------------------
-def test_exactly_ten_decisions_are_frozen() -> None:
-    """Seven from Phase 3, two added for Phase 5, one added for Phase 6."""
-    assert len(DECISIONS) == 10
-    assert [d.number for d in DECISIONS] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+def test_exactly_eleven_decisions_are_frozen() -> None:
+    """Seven from Phase 3, two for Phase 5, one for Phase 6, one for Phase 7.
+
+    The count is pinned so that a decision cannot be added without the
+    addition being deliberate: every new one must also be written into the
+    freeze register and given a rationale, which the tests below check.
+    """
+    assert len(DECISIONS) == 11
+    assert [d.number for d in DECISIONS] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    assert DECISIONS[10].title == "Hyperparameter tuning"
 
 
 def test_decisions_one_to_seven_are_unchanged_by_later_phases() -> None:

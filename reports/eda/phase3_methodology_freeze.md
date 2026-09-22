@@ -279,6 +279,7 @@ This freeze is not immutable, but it is not silently changeable either. To amend
 | 2026-09-05 | **Decision 8** - decision-threshold policy | Phase 5 | Addition, not an amendment. Decisions 1-7 untouched. |
 | 2026-09-05 | **Decision 9** - statistical comparison protocol | Phase 5 | Addition, not an amendment. Decisions 1-7 untouched. |
 | 2026-09-06 | **Decision 10** - class-imbalance handling | Phase 6 | Addition, not an amendment. Decisions 1-9 untouched. |
+| 2026-09-22 | **Decision 11** - hyperparameter tuning | Phase 7 | Addition, not an amendment. Decisions 1-10 untouched. |
 
 ---
 
@@ -481,3 +482,62 @@ observations. **Nothing is clipped, rounded, repaired, regenerated or discarded.
 Every rate is reported **beside the same rate measured on the fold's real
 training rows**, because judging synthetic points against zero would blame SMOTE
 for infeasibility already present in the source data.
+
+---
+
+## Decision added for Phase 7
+
+Approved on 2026-09-22, before any Phase 7 experiment was run. It is an
+**addition**: Decisions 1-10 are unchanged. The full Phase 7 record, including
+the search spaces and the fit budget, is in
+[`phase7_methodology_freeze.md`](phase7_methodology_freeze.md).
+
+### Decision 11 - Hyperparameter tuning
+
+**Decision.** Phase 7 tunes exactly **seven** model x balancing candidates -
+six **confirmatory** (`random_forest`, `hist_gradient_boosting`,
+`logistic_regression`, `gradient_boosting`, `xgboost` and `svm`, each with
+`balancing=none`) and one **exploratory** (`hist_gradient_boosting` with SMOTE)
+- across the five datasets and both duplicate policies: **70 cells, 19,850
+fits**. Each estimator has a bounded, pre-declared search space in
+`sdp.tuning.SEARCH_SPACES`; the candidate list is generated deterministically
+from seed 42 and frozen before the grid runs. Selection is by **mean inner-fold
+average precision**, ties broken by candidate order.
+
+Tuning is **nested**: within each outer training fold an inner 5-fold search
+selects a configuration, that configuration's inner out-of-fold scores then
+select the five frozen thresholds, and the configuration is refitted on the
+whole outer training fold and scored **once** on the untouched outer validation
+fold. Hyperparameters are selected **per outer fold** and are never collapsed
+into one global choice; their stability across folds is measured and reported
+instead.
+
+The primary estimand is paired **delta AP = AP(tuned) - AP(untuned)** on
+identical out-of-fold observations. The confirmatory family is
+dataset x duplicate_policy - **10 families, m = 6**. The exploratory candidate is
+reported outside that family and never counted in it. The feature set remains
+frozen at all 21 metrics, the seed remains 42, and **no Phase 7 result evaluates
+the sealed test set.**
+
+**Why the confirmatory set is unbalanced.** Phase 6 ran 250 paired contrasts;
+six survived Holm and **all six favoured `none`**, with **zero** favouring any
+balancing strategy. `class_weight` and `random_oversample` were each beaten
+significantly and never won, so admitting them here would need a pre-declared
+reason the evidence does not supply. `hist_gradient_boosting` + SMOTE was Phase
+6's only positive signal (mean delta AP +0.0107) but survived Holm nowhere and
+was the post-hoc best of 25 combinations, and its synthetic observations were
+fractional in strictly-integer metrics 86.72% of the time - hence exploratory,
+not confirmatory.
+
+**Artefact isolation.** Phase 7 writes tuned out-of-fold scores to
+`experiments/oof_tuned/`, a **separate directory** reached by a separate
+function. Filenames deliberately coincide with the untuned ones; the directory
+is what keeps them apart. Phase 6 lost two Phase 5 artefacts to a filename
+collision and a third to a test that deleted what it had written, so a suffix
+convention was judged insufficient.
+
+**What Decision 11 lifts.** Decision 10 forbids "hyperparameter tuning, feature
+selection, feature engineering, cross-project validation, SHAP, or final test
+evaluation". Decision 11 lifts **only hyperparameter tuning**, **only** for
+Phase 7, and only under the protocol above. Every other item on that list
+remains forbidden.
