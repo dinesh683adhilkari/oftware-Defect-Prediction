@@ -60,6 +60,11 @@ import pandas as pd
 from sdp.config import CV_N_SPLITS, RANDOM_SEED
 from sdp.metrics import positive_scores
 from sdp.models import build_pipeline, class_weight_fit_params, score_scale
+from sdp.feature_selection import (
+    FEATURE_CONFIG_ALL_21,
+    insert_selector,
+    selected_features,
+)
 from sdp.policy import BALANCING_NONE, THRESHOLD_POLICIES, validate_candidate
 from sdp.splits import make_cv
 from sdp.thresholds import apply_threshold, realised_positive_rate, select_threshold
@@ -268,6 +273,10 @@ class FoldTuning:
     n_outer_train: int = 0
     n_outer_validate: int = 0
     fit_seconds: float = 0.0
+    #: Phase 8 (Decision 12). At the default feature configuration this is all
+    #: 21 canonical features, so Phase 7 records are unchanged in meaning.
+    feature_config: str = FEATURE_CONFIG_ALL_21
+    selected_features: list[str] = field(default_factory=list)
 
 
 def _fit_and_score(pipeline, X_fit, y_fit, X_score, model: str, balancing: str):
@@ -277,16 +286,24 @@ def _fit_and_score(pipeline, X_fit, y_fit, X_score, model: str, balancing: str):
 
 
 def _build(model: str, balancing: str, config: dict[str, Any], seed: int,
-           y_train) -> Any:
+           y_train, feature_config: str = FEATURE_CONFIG_ALL_21) -> Any:
     """A leakage-safe pipeline with one candidate configuration applied.
 
     The pipeline is built by `build_pipeline`, exactly as Phases 4-6 built it,
     and only the estimator's parameters are overridden. Imputation, scaling and
     any sampler therefore remain inside the fitted pipeline and continue to see
     training rows only.
+
+    `feature_config` is Phase 8 (Decision 12). At its default,
+    `all_21_features`, no selector is inserted and the pipeline is byte-for-byte
+    the Phase 7 one - which is what keeps Phase 7 reproducible from this same
+    code path. Any other configuration splices a `SelectKBest` in after
+    imputation, where it is fitted on the training rows of whatever split it is
+    handed and nothing else.
     """
     pipeline = build_pipeline(model, balancing=balancing, seed=seed,
                               y_train=y_train)
+    pipeline = insert_selector(pipeline, feature_config)
     if config:
         pipeline.set_params(**{f"model__{k}": v for k, v in config.items()})
     return pipeline
@@ -300,6 +317,7 @@ def search_within_fold(
     balancing: str = BALANCING_NONE,
     seed: int = RANDOM_SEED,
     n_splits: int = CV_N_SPLITS,
+    feature_config: str = FEATURE_CONFIG_ALL_21,
 ) -> tuple[int, dict[str, Any], np.ndarray, pd.DataFrame]:
     """Run the inner search over ONE outer training fold.
 
@@ -322,7 +340,8 @@ def search_within_fold(
     for c_index, config in enumerate(configs):
         for f_index, (inner_train, inner_validate) in enumerate(folds):
             y_fit = y_outer.iloc[inner_train]
-            pipeline = _build(model, balancing, config, seed, y_fit)
+            pipeline = _build(model, balancing, config, seed, y_fit,
+                              feature_config)
             scores = _fit_and_score(pipeline, X_outer.iloc[inner_train], y_fit,
                                     X_outer.iloc[inner_validate], model, balancing)
             if scores is None:
@@ -355,6 +374,7 @@ def nested_tuned_cross_validate(
     seed: int = RANDOM_SEED,
     n_splits: int = CV_N_SPLITS,
     threshold_policies: tuple[str, ...] = THRESHOLD_POLICIES,
+    feature_config: str = FEATURE_CONFIG_ALL_21,
 ) -> tuple[list[FoldTuning], pd.DataFrame, pd.DataFrame]:
     """The full Phase 7 protocol for one cell.
 
@@ -381,7 +401,7 @@ def nested_tuned_cross_validate(
         # --- 1-3. select a configuration, using outer TRAINING rows only ----
         best, config, inner_scores, scoreboard = search_within_fold(
             X_outer, y_outer, model, balancing=balancing, seed=seed,
-            n_splits=n_splits)
+            n_splits=n_splits, feature_config=feature_config)
         scoreboard.insert(0, "outer_fold", fold_number)
         scoreboards.append(scoreboard)
 
@@ -395,9 +415,13 @@ def nested_tuned_cross_validate(
         }
 
         # --- 5. refit on the whole outer training fold, score it once -------
-        pipeline = _build(model, balancing, config, seed, y_outer)
+        pipeline = _build(model, balancing, config, seed, y_outer,
+                          feature_config)
         outer_scores = _fit_and_score(pipeline, X_outer, y_outer, X_validate,
                                       model, balancing)
+        # The features this fold kept, recorded from the pipeline that actually
+        # produced the outer scores - never from a separate fit.
+        fold_features = selected_features(pipeline)
 
         oof_rows.append(pd.DataFrame({
             "row_index": validation_index,
@@ -429,6 +453,8 @@ def nested_tuned_cross_validate(
             n_outer_train=len(X_outer),
             n_outer_validate=len(X_validate),
             fit_seconds=time.perf_counter() - started,
+            feature_config=feature_config,
+            selected_features=fold_features,
         )
         for policy in threshold_policies:
             threshold = fold_thresholds[policy]

@@ -448,6 +448,81 @@ DECISIONS: tuple[Decision, ...] = (
             "phase5_threshold_and_statistics_report.md sections 2 and 5"
         ),
     ),
+    Decision(
+        number=12,
+        title="Feature selection",
+        decision=(
+            "Phase 8 evaluates exactly three feature configurations - "
+            "all_21_features (no selector), mi_top_15 and mi_top_10 - against "
+            "the six Phase 7 CONFIRMATORY models (random_forest, "
+            "hist_gradient_boosting, logistic_regression, gradient_boosting, "
+            "xgboost, svm), all with balancing=none, across five datasets and "
+            "both duplicate policies: 5 x 2 x 6 x 3 = 180 cells. The selector "
+            "is a single pre-declared model-independent filter, "
+            "SelectKBest(mutual_info_classif) with discrete_features=False, "
+            "n_neighbors=3 and random_state=42, placed INSIDE the pipeline "
+            "immediately after median imputation and BEFORE robust scaling, so "
+            "it is fitted on training rows only and every model sees the same "
+            "mutual-information scores on the same data. The feature "
+            "configuration is a FIXED EXPERIMENTAL ARM, not a tuned choice: "
+            "within each arm the Phase 7 hyperparameter search is re-run "
+            "independently per outer fold, so a configuration is never assumed "
+            "to remain optimal after feature reduction. Per-fold "
+            "hyperparameters and per-fold feature sets are never collapsed "
+            "into a global choice. The primary estimand is paired "
+            "delta AP = AP(mi_top_k) - AP(all_21_features) on identical "
+            "out-of-fold observations. The confirmatory family is "
+            "dataset x duplicate_policy - 10 families of 12 (6 models x 2 "
+            "contrasts) - corrected by Holm within family, m = 12, giving 120 "
+            "confirmatory contrasts. The seed remains 42, the 21 canonical "
+            "features remain the only feature source, Phase 4-7 artefacts are "
+            "never modified, and no Phase 8 result evaluates the sealed test "
+            "set."
+        ),
+        rationale=(
+            "RQ6 asks whether feature selection improves performance or "
+            "reduces complexity. A filter is used rather than a wrapper or an "
+            "embedded importance because a wrapper would select features using "
+            "the estimator whose performance is then reported, and an embedded "
+            "importance would make the selection model-dependent - neither can "
+            "answer the question for six models at once. Mutual information is "
+            "chosen over a linear criterion because Phase 3 found the metric "
+            "distributions heavily skewed and several relationships "
+            "non-monotone, which a correlation filter cannot see. K = 15 and "
+            "K = 10 bracket a moderate and an aggressive reduction; K = 5 was "
+            "considered and NOT admitted - see the forbidden list. The "
+            "selector precedes scaling so that tree models and scaled models "
+            "receive identical feature sets in every fold; sklearn's mutual "
+            "information estimator internally scales each continuous feature, "
+            "so this placement changes the scores only by the estimator's own "
+            "noise term (measured max difference 1.35e-04 on JM1, with "
+            "identical top-15 and top-10 sets). Hyperparameters are re-tuned "
+            "inside every arm because Phase 7 selected them over 21 features, "
+            "and carrying those choices into a 10-feature model would confound "
+            "the feature effect with a stale-configuration effect."
+        ),
+        forbidden=(
+            "fitting the selector on the full dataset, the full training set "
+            "before cross-validation, outer validation rows, or test rows",
+            "selecting features once and then cross-validating",
+            "producing a global feature subset or a global hyperparameter "
+            "configuration",
+            "carrying Phase 7 hyperparameters into a reduced feature set "
+            "without re-tuning",
+            "adding a selector, a K value or a model after seeing results",
+            "treating selection frequency as causal or as feature importance",
+            "applying BH-FDR or any correction other than per-family Holm",
+            "introducing a practical-significance cutoff",
+            "overwriting any Phase 4-7 artefact",
+            "feature engineering, cross-project validation, SHAP, final model "
+            "selection, or test evaluation",
+        ),
+        evidence=(
+            "phase7_methodology_freeze.md sections 3 and 5; "
+            "phase6_balancing_analysis.md sections 5 and 11; "
+            "phase3_eda_report.md sections 6 and 7"
+        ),
+    ),
 )
 
 DECISIONS_BY_NUMBER: dict[int, Decision] = {d.number: d for d in DECISIONS}
@@ -898,3 +973,117 @@ def validate_candidate(model: str, balancing: str) -> TuningCandidate:
 
 def candidate_role(model: str, balancing: str) -> str:
     return validate_candidate(model, balancing).role
+
+
+# ---------------------------------------------------------------------------
+# Decision 12, operationalised
+# ---------------------------------------------------------------------------
+#: The three frozen feature configurations. `all_21_features` inserts NO
+#: selector at all rather than a pass-through SelectKBest(k=21): that keeps the
+#: baseline arm bit-identical to the Phase 7 confirmatory pipeline, which is
+#: what makes the paired contrast a clean test of feature reduction and nothing
+#: else. The name matches `sdp.experiment.FEATURE_CONFIG_ALL` so the results
+#: schema needs no new vocabulary.
+FEATURE_CONFIG_ALL_21: str = "all_21_features"
+FEATURE_CONFIG_MI_15: str = "mi_top_15"
+FEATURE_CONFIG_MI_10: str = "mi_top_10"
+
+FEATURE_CONFIGS: tuple[str, ...] = (
+    FEATURE_CONFIG_ALL_21,
+    FEATURE_CONFIG_MI_15,
+    FEATURE_CONFIG_MI_10,
+)
+
+#: How many features each configuration keeps. None means "all of them".
+FEATURE_CONFIG_K: dict[str, int | None] = {
+    FEATURE_CONFIG_ALL_21: None,
+    FEATURE_CONFIG_MI_15: 15,
+    FEATURE_CONFIG_MI_10: 10,
+}
+
+#: The single frozen selector, named so the results table records WHAT was done
+#: rather than only that something was.
+FEATURE_SELECTOR: str = "SelectKBest(mutual_info_classif)"
+
+#: Parameters frozen with it. `discrete_features=False` is passed explicitly
+#: rather than left at "auto": auto resolves to False for dense input anyway,
+#: but writing it down records the decision that all 21 metrics are treated as
+#: continuous. Several are genuinely counts, but they are high-cardinality
+#: counts, and a discrete treatment would need binning choices this study has
+#: no basis to freeze. `random_state` matters because the continuous estimator
+#: adds a small noise term to break ties; without it the selection is not
+#: reproducible.
+FEATURE_SELECTOR_PARAMS: dict[str, object] = {
+    "score_func": "mutual_info_classif",
+    "discrete_features": False,
+    "n_neighbors": 3,
+    "random_state": 42,
+}
+
+#: Where the selector sits in the pipeline. After imputation because mutual
+#: information cannot accept NaN; before scaling so that tree models and scaled
+#: models receive identical feature sets in every fold.
+FEATURE_SELECTOR_POSITION: str = "after_impute_before_scale"
+
+#: The six Phase 7 confirmatory models, in Phase 7's own order. Derived from
+#: PHASE7_CANDIDATES rather than retyped, so the two can never drift apart.
+PHASE8_MODELS: tuple[str, ...] = tuple(
+    c.model for c in PHASE7_CANDIDATES if c.role == ROLE_CONFIRMATORY
+)
+
+#: Phase 8 runs unbalanced throughout. Phase 6 gave zero Holm-significant
+#: results favouring any balancing strategy and six favouring `none`.
+PHASE8_BALANCING: str = BALANCING_NONE
+
+#: The confirmatory family for Phase 8, matching Decisions 10 and 11 in shape.
+FEATURE_FAMILY_KEYS: tuple[str, ...] = ("dataset", "duplicate_policy")
+FEATURE_MULTIPLICITY_CORRECTION: str = "holm_within_dataset_x_duplicate_policy"
+
+#: m for Holm within each family: 6 models x 2 contrasts (mi_top_15 and
+#: mi_top_10, each against all_21_features).
+FEATURE_COMPARISONS_PER_FAMILY: int = 12
+
+#: The two pre-declared contrasts, each against the all-features baseline.
+PRE_DECLARED_FEATURE_CONTRASTS: tuple[tuple[str, str], ...] = (
+    (FEATURE_CONFIG_MI_15, FEATURE_CONFIG_ALL_21),
+    (FEATURE_CONFIG_MI_10, FEATURE_CONFIG_ALL_21),
+)
+
+#: K = 5 was considered during the Phase 8 design and deliberately NOT
+#: admitted. Phase 3 showed the Halstead quantities (v, l, d, i, e, b, t) are
+#: deterministic functions of the base counts, so the effective dimensionality
+#: is well below 21 and an aggressive K is defensible in principle. It is
+#: excluded because a univariate filter cannot exploit that - mutual
+#: information ranks each feature against the label independently and is blind
+#: to the redundancy between them - and because each additional arm costs
+#: roughly 15 hours of compute. Recorded here so that adding it later is
+#: visibly a methodology change and not a quiet extension.
+FEATURE_CONFIGS_CONSIDERED_AND_EXCLUDED: dict[str, str] = {
+    "mi_top_5": (
+        "Collinearity among the Halstead metrics would justify it, but a "
+        "univariate filter cannot act on redundancy, and the arm costs ~15 h. "
+        "Excluded before the grid ran; admitting it afterwards would be a "
+        "post-hoc family change."
+    ),
+}
+
+
+class FeatureConfigError(ValueError):
+    """Raised when a feature configuration outside the frozen set is used."""
+
+
+def validate_feature_config(config: str) -> str:
+    """Reject any configuration that is not one of the three frozen arms."""
+    if config not in FEATURE_CONFIGS:
+        raise FeatureConfigError(
+            f"Unknown feature configuration {config!r}. The frozen set is "
+            f"{FEATURE_CONFIGS}. Adding one requires updating "
+            f"{FREEZE_DOCUMENT} and sdp.policy, not an ad-hoc argument."
+        )
+    return config
+
+
+def feature_config_k(config: str) -> int | None:
+    """How many features a configuration keeps; None means all 21."""
+    validate_feature_config(config)
+    return FEATURE_CONFIG_K[config]

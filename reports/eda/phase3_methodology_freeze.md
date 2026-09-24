@@ -280,6 +280,7 @@ This freeze is not immutable, but it is not silently changeable either. To amend
 | 2026-09-05 | **Decision 9** - statistical comparison protocol | Phase 5 | Addition, not an amendment. Decisions 1-7 untouched. |
 | 2026-09-06 | **Decision 10** - class-imbalance handling | Phase 6 | Addition, not an amendment. Decisions 1-9 untouched. |
 | 2026-09-22 | **Decision 11** - hyperparameter tuning | Phase 7 | Addition, not an amendment. Decisions 1-10 untouched. |
+| 2026-09-23 | **Decision 12** - feature selection | Phase 8 | Addition, not an amendment. Decisions 1-11 untouched. |
 
 ---
 
@@ -541,3 +542,65 @@ selection, feature engineering, cross-project validation, SHAP, or final test
 evaluation". Decision 11 lifts **only hyperparameter tuning**, **only** for
 Phase 7, and only under the protocol above. Every other item on that list
 remains forbidden.
+
+---
+
+## Decision added for Phase 8
+
+Approved on 2026-09-23, before any Phase 8 experiment was run. It is an
+**addition**: Decisions 1-11 are unchanged. The full Phase 8 record, including
+the selector rationale and the fit budget, is in
+[`phase8_feature_selection.md`](../phase8_feature_selection.md).
+
+### Decision 12 - Feature selection
+
+**Decision.** Phase 8 evaluates exactly **three** feature configurations -
+`all_21_features` (no selector), `mi_top_15` and `mi_top_10` - against the six
+Phase 7 **confirmatory** models, all with `balancing=none`, across five datasets
+and both duplicate policies: **5 x 2 x 6 x 3 = 180 cells**. The selector is one
+pre-declared model-independent filter, `SelectKBest(mutual_info_classif)` with
+`discrete_features=False`, `n_neighbors=3` and `random_state=42`, placed inside
+the pipeline **after median imputation and before robust scaling**.
+
+The feature configuration is a **fixed experimental arm**, not a tuned choice;
+within each arm the Phase 7 hyperparameter search is re-run independently per
+outer fold, so a configuration is never assumed to remain optimal after feature
+reduction. Per-fold hyperparameters and per-fold feature sets are never
+collapsed into a global choice.
+
+The primary estimand is paired **delta AP = AP(mi_top_k) -
+AP(all_21_features)** on identical out-of-fold observations. The confirmatory
+family is dataset x duplicate_policy - **10 families of 12** (6 models x 2
+contrasts) - corrected by Holm within family, m = 12, giving **120 confirmatory
+contrasts**. The seed remains 42, the 21 canonical features remain the only
+feature source, and **no Phase 8 result evaluates the sealed test set.**
+
+**Why a filter.** Six models are compared inside each arm. A wrapper would
+select features using the estimator whose performance is then reported, and an
+embedded importance would make `mi_top_10` mean a different ten features for a
+forest than for an SVM - in either case the arms stop meaning the same thing
+across models. Mutual information is preferred to a correlation filter because
+Phase 3 found the metric distributions heavily skewed with several non-monotone
+relationships.
+
+**Why before scaling.** So that tree models and scaled models receive identical
+feature sets in every fold. sklearn's continuous estimator scales each feature
+internally, so the placement moves the scores only by the estimator's own noise
+term (measured max difference 1.35e-04 on JM1, identical top-15 and top-10
+sets); placing the selector first makes that agreement structural rather than
+coincidental.
+
+**K = 5 was considered and excluded.** The Halstead collinearity documented in
+Phase 3 would justify a more aggressive K, but a univariate filter cannot act
+on redundancy between features, and each extra arm costs roughly 15 hours. The
+exclusion is recorded in `policy.FEATURE_CONFIGS_CONSIDERED_AND_EXCLUDED` so
+that admitting it later is visibly a methodology change.
+
+**Artefact isolation.** Phase 8 writes to `experiments/oof_feature_selection/`,
+a **third** directory reached by its own function. `experiments/oof/` (340
+files) and `experiments/oof_tuned/` (70 files) are never written to.
+
+**What Decision 12 lifts.** Decisions 10 and 11 forbid "feature selection,
+feature engineering, cross-project validation, SHAP, or final test evaluation".
+Decision 12 lifts **only feature selection**, **only** for Phase 8, and only
+under the protocol above. Every other item on that list remains forbidden.

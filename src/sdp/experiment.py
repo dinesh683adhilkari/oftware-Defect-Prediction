@@ -88,6 +88,12 @@ OOF_DIR: Path = EXPERIMENTS_DIR / "oof"
 #: function it calls. Decision 11 forbids overwriting either set.
 TUNED_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_tuned"
 
+#: Phase 8 (Decision 12) writes here, and no earlier phase does. The three
+#: directories are disjoint and each is reached by its own function, so a
+#: feature-selection run cannot address a Phase 5/6 or Phase 7 artefact even by
+#: accident.
+FS_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_feature_selection"
+
 
 @dataclass
 class ExperimentRecord:
@@ -336,6 +342,51 @@ def read_tuned_oof(dataset: str, duplicate_policy: str, model: str,
     if not path.is_file():
         raise FileNotFoundError(
             f"{path} not found. Run: python scripts/07_run_tuning_experiments.py"
+        )
+    return pd.read_csv(path)
+
+
+def fs_oof_path(dataset: str, duplicate_policy: str, model: str,
+                feature_config: str, balancing: str = BALANCING_NONE) -> Path:
+    """Where Phase 8 persists one feature-selected cell's out-of-fold scores.
+
+    A third directory, for the same reason Phase 7 got a second one: a suffix
+    convention protects only what someone remembered to suffix, and this
+    project has already lost artefacts to a filename collision. The feature
+    configuration is part of the stem as well, because the three Phase 8 arms
+    differ in nothing else.
+    """
+    stem = f"{dataset}__{duplicate_policy}__{model}"
+    if balancing != BALANCING_NONE:
+        stem = f"{stem}__{balancing}"
+    return FS_OOF_DIR / f"{stem}__{feature_config}.csv"
+
+
+def write_fs_oof(frame: pd.DataFrame, dataset: str, duplicate_policy: str,
+                 model: str, feature_config: str,
+                 balancing: str = BALANCING_NONE) -> Path:
+    """Persist Phase 8 scores, refusing to touch any earlier phase's set."""
+    path = fs_oof_path(dataset, duplicate_policy, model, feature_config,
+                       balancing)
+    resolved = path.resolve()
+    for protected in (OOF_DIR, TUNED_OOF_DIR):
+        if protected.resolve() in resolved.parents:
+            raise RuntimeError(
+                f"refusing to write a Phase 8 artefact into {protected.name}/"
+            )
+    FS_OOF_DIR.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(path, index=False, lineterminator="\n")
+    return path
+
+
+def read_fs_oof(dataset: str, duplicate_policy: str, model: str,
+                feature_config: str,
+                balancing: str = BALANCING_NONE) -> pd.DataFrame:
+    path = fs_oof_path(dataset, duplicate_policy, model, feature_config,
+                       balancing)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} not found. Run: python scripts/08_run_feature_selection.py"
         )
     return pd.read_csv(path)
 
