@@ -1,0 +1,148 @@
+{
+  "created_utc": "2026-09-27T15:28:29Z",
+  "seed": 42,
+  "decision": 13,
+  "design_sha256": "ce7990e78788c37f38ac15979a81d31b277e3c067db6950e7819348d7ed629fb",
+  "total_fits": 1283,
+  "cells": {
+    "CM1|random_forest|primary_all_rows": {
+      "completed_utc": "2026-09-27T15:30:46Z",
+      "seconds": 137.49550089999684,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "CM1|hist_gradient_boosting|primary_all_rows": {
+      "completed_utc": "2026-09-27T15:31:36Z",
+      "seconds": 49.81679859998985,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "CM1|logistic_regression|primary_all_rows": {
+      "completed_utc": "2026-09-27T15:31:43Z",
+      "seconds": 6.7394510000012815,
+      "fits": 41,
+      "transfer_rows": 20
+    },
+    "CM1|gradient_boosting|primary_all_rows": {
+      "completed_utc": "2026-09-27T15:32:43Z",
+      "seconds": 60.01688300000387,
+      "fits": 51,
+      "transfer_rows": 20
+    },
+    "CM1|xgboost|primary_all_rows": {
+      "completed_utc": "2026-09-27T15:50:59Z",
+      "seconds": 1095.6603212000045,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "CM1|svm|primary_all_rows": {
+      "completed_utc": "2026-09-27T15:51:06Z",
+      "seconds": 7.166485199995805,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "CM1|random_forest|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T15:53:25Z",
+      "seconds": 138.5585186999815,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "CM1|hist_gradient_boosting|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T15:54:16Z",
+      "seconds": 50.9239711999835,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "CM1|logistic_regression|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T15:54:23Z",
+      "seconds": 7.648267400014447,
+      "fits": 41,
+      "transfer_rows": 20
+    },
+    "CM1|gradient_boosting|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T15:55:37Z",
+      "seconds": 74.08864329999778,
+      "fits": 51,
+      "transfer_rows": 20
+    },
+    "CM1|xgboost|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T15:56:09Z",
+      "seconds": 31.509382999996888,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "CM1|svm|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T15:56:17Z",
+      "seconds": 8.36241160001373,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "JM1|random_forest|primary_all_rows": {
+      "completed_utc": "2026-09-27T16:01:56Z",
+      "seconds": 338.24362299998756,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "JM1|hist_gradient_boosting|primary_all_rows": {
+      "completed_utc": "2026-09-27T16:05:21Z",
+      "seconds": 204.94176620000508,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "JM1|logistic_regression|primary_all_rows": {
+      "completed_utc": "2026-09-27T16:05:53Z",
+      "seconds": 32.37748909997754,
+      "fits": 41,
+      "transfer_rows": 20
+    },
+    "JM1|gradient_boosting|primary_all_rows": {
+      "completed_utc": "2026-09-27T16:27:00Z",
+      "seconds": 1266.8634501000051,
+      "fits": 51,
+      "transfer_rows": 20
+    },
+    "JM1|xgboost|primary_all_rows": {
+      "completed_utc": "2026-09-27T16:31:31Z",
+      "seconds": 270.883832099993,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "JM1|svm|primary_all_rows": {
+      "completed_utc": "2026-09-27T16:38:14Z",
+      "seconds": 401.8992178000044,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "JM1|random_forest|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T16:40:26Z",
+      "seconds": 132.35278300000937,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "JM1|hist_gradient_boosting|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T16:41:40Z",
+      "seconds": 74.07136140001239,
+      "fits": 61,
+      "transfer_rows": 20
+    },
+    "JM1|logistic_regression|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T16:41:50Z",
+      "seconds": 9.540368999994826,
+      "fits": 41,
+      "transfer_rows": 20
+    },
+    "JM1|gradient_boosting|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T16:45:48Z",
+      "seconds": 237.4944668999815,
+      "fits": 51,
+      "transfer_rows": 20
+    },
+    "JM1|xgboost|sensitivity_exact_dedup": {
+      "completed_utc": "2026-09-27T16:46:18Z",
+      "seconds": 30.384988100006012,
+      "fits": 61,
+      "transfer_rows": 20
+    }
+  },
+  "updated_utc": "2026-09-27T16:46:18Z"
+}

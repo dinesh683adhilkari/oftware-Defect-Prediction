@@ -43,7 +43,7 @@ metrics (v, l, d, i, e, b, t) are deterministic functions of the base counts,
 so a top-10 set can be - and on JM1 is - largely a set of restatements of the
 same underlying quantity. Selection frequency is therefore a record of what the
 filter did, **not** a measure of feature importance and not a causal claim.
-Explainability is Phase 9's question, not this module's.
+Explainability is Phase 10's question, not this module's.
 """
 
 from __future__ import annotations

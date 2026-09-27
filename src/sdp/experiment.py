@@ -94,6 +94,11 @@ TUNED_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_tuned"
 #: accident.
 FS_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_feature_selection"
 
+#: Phase 9 (Decision 13) writes here. Four directories, four accessor
+#: functions, no overlap: a cross-project run cannot address a Phase 5/6,
+#: Phase 7 or Phase 8 artefact even by accident.
+CROSS_PROJECT_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_cross_project"
+
 
 @dataclass
 class ExperimentRecord:
@@ -387,6 +392,51 @@ def read_fs_oof(dataset: str, duplicate_policy: str, model: str,
     if not path.is_file():
         raise FileNotFoundError(
             f"{path} not found. Run: python scripts/08_run_feature_selection.py"
+        )
+    return pd.read_csv(path)
+
+
+def cross_project_oof_path(source: str, target: str, duplicate_policy: str,
+                           model: str, balancing: str = BALANCING_NONE) -> Path:
+    """Where Phase 9 persists one transfer cell's target-side scores.
+
+    A fourth directory, for the reason the second and third exist: a suffix
+    convention protects only what someone remembered to suffix. The stem names
+    both projects because a transfer is identified by the ordered pair, and
+    `A__to__B` reads unambiguously in a directory listing where `B__to__A` also
+    appears.
+    """
+    stem = f"{source}__to__{target}__{duplicate_policy}__{model}"
+    if balancing != BALANCING_NONE:
+        stem = f"{stem}__{balancing}"
+    return CROSS_PROJECT_OOF_DIR / f"{stem}.csv"
+
+
+def write_cross_project_oof(frame: pd.DataFrame, source: str, target: str,
+                            duplicate_policy: str, model: str,
+                            balancing: str = BALANCING_NONE) -> Path:
+    """Persist Phase 9 transfer scores, refusing to touch any earlier phase."""
+    path = cross_project_oof_path(source, target, duplicate_policy, model,
+                                  balancing)
+    resolved = path.resolve()
+    for protected in (OOF_DIR, TUNED_OOF_DIR, FS_OOF_DIR):
+        if protected.resolve() in resolved.parents:
+            raise RuntimeError(
+                f"refusing to write a Phase 9 artefact into {protected.name}/"
+            )
+    CROSS_PROJECT_OOF_DIR.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(path, index=False, lineterminator="\n")
+    return path
+
+
+def read_cross_project_oof(source: str, target: str, duplicate_policy: str,
+                           model: str,
+                           balancing: str = BALANCING_NONE) -> pd.DataFrame:
+    path = cross_project_oof_path(source, target, duplicate_policy, model,
+                                  balancing)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} not found. Run: python scripts/09_run_cross_project.py"
         )
     return pd.read_csv(path)
 

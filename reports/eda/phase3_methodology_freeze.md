@@ -281,6 +281,7 @@ This freeze is not immutable, but it is not silently changeable either. To amend
 | 2026-09-06 | **Decision 10** - class-imbalance handling | Phase 6 | Addition, not an amendment. Decisions 1-9 untouched. |
 | 2026-09-22 | **Decision 11** - hyperparameter tuning | Phase 7 | Addition, not an amendment. Decisions 1-10 untouched. |
 | 2026-09-23 | **Decision 12** - feature selection | Phase 8 | Addition, not an amendment. Decisions 1-11 untouched. |
+| 2026-09-27 | **Decision 13** - cross-project evaluation | Phase 9 | Addition, not an amendment. Decisions 1-12 untouched. |
 
 ---
 
@@ -604,3 +605,56 @@ files) and `experiments/oof_tuned/` (70 files) are never written to.
 feature engineering, cross-project validation, SHAP, or final test evaluation".
 Decision 12 lifts **only feature selection**, **only** for Phase 8, and only
 under the protocol above. Every other item on that list remains forbidden.
+
+---
+
+## Decision added for Phase 9
+
+Approved on 2026-09-27, before any Phase 9 experiment was run or any Phase 9
+script was written. It is an **addition**: Decisions 1-12 are unchanged. The
+full record is in [`phase9_methodology_freeze.md`](phase9_methodology_freeze.md).
+
+### Decision 13 - Cross-project evaluation
+
+**Decision.** Phase 9 evaluates transfer over all **20 ordered source-target
+pairs** (A -> B, A != B) across the five primary datasets, for the six
+confirmatory models with `balancing=none` and `all_21_features`, under both
+duplicate policies: **240 transfer evaluations from 60 distinct source models**.
+Source and target must share a duplicate policy (`assert_policies_match`).
+
+For each source, model and policy, a configuration is selected by 5-fold inner
+cross-validation over the **source training partition alone**, using the frozen
+Phase 7 search spaces, then refitted on the whole source training partition. The
+fitted pipeline - imputer and scaler included - is applied **unchanged** to the
+**target's training partition**.
+
+The primary estimand is paired **delta AP = AP(A->B) - AP(within-B)** on
+identical target observations, against the Phase 7 within-project out-of-fold
+artefacts. Inference uses the frozen paired cluster bootstrap (2,000 resamples,
+95%, seed 42) with **target-side clusters**, module bootstrap secondary, and
+Holm within **target x duplicate_policy** - **10 families, m = 24**.
+
+**Why the target's training partition.** The protocol permits exactly one test
+evaluation and it belongs to Phase 11. The within-project out-of-fold artefacts
+cover every training row exactly once, so this is the only choice that permits a
+paired contrast on identical observations; against a test partition no pairing
+exists, because the target has no within-project test result before Phase 11.
+Target test partitions also run as small as 75 rows.
+
+**Why preprocessing is not refitted on the target.** A source-fitted scaler is
+miscalibrated on a different project, and that miscalibration is part of the
+transfer penalty a practitioner would experience. Repairing it would answer a
+domain-adaptation question this study did not ask.
+
+**Artefact isolation.** Phase 9 writes to `experiments/oof_cross_project/`, a
+**fourth** directory. `experiments/oof/` (340), `experiments/oof_tuned/` (70)
+and `experiments/oof_feature_selection/` (120) are never written to.
+
+**Phase order, frozen.** Phase 9 cross-project evaluation; Phase 10
+explainability; Phase 11 final model selection and the single sealed-test
+evaluation.
+
+**What Decision 13 lifts.** Decisions 10-12 forbid "cross-project validation,
+SHAP, final model selection, test evaluation". Decision 13 lifts **only
+cross-project validation**, **only** for Phase 9, under the protocol above.
+Every other item remains forbidden.

@@ -523,6 +523,84 @@ DECISIONS: tuple[Decision, ...] = (
             "phase3_eda_report.md sections 6 and 7"
         ),
     ),
+    Decision(
+        number=13,
+        title="Cross-project evaluation",
+        decision=(
+            "Phase 9 evaluates cross-project transfer over all 20 ordered "
+            "source-target pairs (A -> B, A != B) across the five primary "
+            "datasets, for the six confirmatory models with balancing=none and "
+            "the all_21_features configuration, under both duplicate policies: "
+            "240 transfer evaluations from 60 distinct source models. Source "
+            "and target must share a duplicate policy, enforced by "
+            "assert_policies_match. For each source, model and policy a "
+            "configuration is selected by 5-fold inner cross-validation over "
+            "the SOURCE TRAINING PARTITION ALONE using the frozen Phase 7 "
+            "search spaces and the earliest-candidate tie-break, then refitted "
+            "on the whole source training partition. The fitted pipeline, "
+            "including imputer and scaler, is applied UNCHANGED to the "
+            "TARGET'S TRAINING PARTITION; no target label, feature statistic, "
+            "score or threshold enters any selection, and no preprocessing is "
+            "refitted on the target. The primary estimand is paired "
+            "delta AP = AP(A->B) - AP(within-B) on identical target "
+            "observations, against the Phase 7 within-project out-of-fold "
+            "artefacts. Inference uses the frozen paired cluster bootstrap "
+            "(2000 resamples, 95 per cent, seed 42) with target-side clusters, "
+            "module bootstrap secondary, and Holm within TARGET x "
+            "duplicate_policy - 10 families, m = 24. Phase 9 writes only to "
+            "experiments/oof_cross_project/ and reads NO sealed test "
+            "partition; Phase 11 retains its single permitted test evaluation."
+        ),
+        rationale=(
+            "RQ5 is the only research question with no evidence, and the last "
+            "one answerable without breaking the seal, which is why it "
+            "precedes explainability (Phase 10) and selection (Phase 11). The "
+            "full 20-pair matrix is run rather than a subset because the Phase "
+            "2 schema harmonisation was performed specifically to make it "
+            "legitimate, and selecting pairs afterwards would be post-hoc. "
+            "Evaluation uses the target's TRAINING partition for three "
+            "reasons: the protocol permits exactly one test evaluation and it "
+            "belongs to Phase 11; the within-project out-of-fold artefacts "
+            "cover every training row exactly once, so this is the only choice "
+            "that permits a paired contrast on identical observations; and the "
+            "target test partitions run as small as 75 rows, where power is "
+            "already the binding constraint. Preprocessing is deliberately not "
+            "refitted on the target: a source-fitted scaler is miscalibrated "
+            "on a different project, and that miscalibration is part of the "
+            "transfer penalty a practitioner would experience, not a defect to "
+            "repair. Repairing it would answer a domain-adaptation question "
+            "this study did not ask. Hyperparameters are re-selected inside "
+            "the source because Phase 7 chose one configuration per outer "
+            "fold, five per cell, and Decision 11 forbids collapsing them."
+        ),
+        forbidden=(
+            "reading any sealed test partition, source-side or target-side",
+            "using target labels, feature statistics or scores in source "
+            "training, hyperparameter selection or threshold selection",
+            "refitting preprocessing on the target, or performing target-side "
+            "normalisation, recalibration, domain adaptation or feature "
+            "selection",
+            "mixing duplicate policies within a transfer pair",
+            "self-transfer pairs, or selecting dataset pairs after seeing "
+            "results",
+            "re-running mutual-information feature selection",
+            "including hist_gradient_boosting with SMOTE, or any model outside "
+            "the six confirmatory ones",
+            "collapsing per-fold or per-source selections into one global "
+            "configuration",
+            "changing the Holm family or m after seeing results, applying "
+            "BH-FDR, or introducing a practical-significance cutoff",
+            "selecting a final model, evaluating the sealed test set, "
+            "explainability analysis, or feature engineering",
+            "overwriting any Phase 4-8 artefact",
+            "claiming a fit count or runtime before it has been measured",
+        ),
+        evidence=(
+            "phase9_methodology_freeze.md; phase7_tuning_analysis.md sections "
+            "2 and 4; phase8_feature_selection.md sections 17 and 19; "
+            "phase3_methodology_freeze.md Decisions 1 and 3"
+        ),
+    ),
 )
 
 DECISIONS_BY_NUMBER: dict[int, Decision] = {d.number: d for d in DECISIONS}
@@ -1087,3 +1165,91 @@ def feature_config_k(config: str) -> int | None:
     """How many features a configuration keeps; None means all 21."""
     validate_feature_config(config)
     return FEATURE_CONFIG_K[config]
+
+
+# ---------------------------------------------------------------------------
+# Decision 13, operationalised
+# ---------------------------------------------------------------------------
+#: The five primary datasets, in canonical order. Cross-project transfer is
+#: defined over these alone: Decision 3 makes the D'' variants
+#: sensitivity/reference only, and KC2 has no D'' counterpart, so a D'' matrix
+#: would cover four datasets rather than five.
+CROSS_PROJECT_DATASETS: tuple[str, ...] = ("CM1", "JM1", "KC1", "KC2", "PC1")
+
+#: Which partition of each side is used. Ruled on 2026-09-27 (checklist items
+#: 5 and 7). The target's TRAINING partition is evaluated, never its test
+#: partition: the protocol permits exactly one test evaluation and it belongs
+#: to Phase 11, and the within-project out-of-fold artefacts cover every
+#: training row exactly once, which is what makes the primary estimand a paired
+#: contrast on identical observations.
+CROSS_PROJECT_SOURCE_PARTITION: str = "source_train"
+CROSS_PROJECT_TARGET_PARTITION: str = "target_train"
+
+#: Preprocessing is fitted on the source and applied unchanged. A source-fitted
+#: scaler is miscalibrated on a different project, and that miscalibration is
+#: part of the transfer penalty being measured - not a defect to repair.
+#: Repairing it would answer a domain-adaptation question this study did not ask.
+CROSS_PROJECT_TARGET_ADAPTATION: str = "none"
+
+#: The single pre-declared contrast shape.
+PRE_DECLARED_TRANSFER_CONTRAST: str = "transfer_vs_within_target"
+
+#: The confirmatory family for Phase 9, keyed on the TARGET because the
+#: estimand is a property of the target: every contrast in a family is measured
+#: on the same target rows against the same within-project reference.
+TRANSFER_FAMILY_KEYS: tuple[str, ...] = ("target_dataset", "duplicate_policy")
+TRANSFER_MULTIPLICITY_CORRECTION: str = "holm_within_target_x_duplicate_policy"
+
+#: m for Holm within each family: 4 source projects x 6 confirmatory models.
+#: Strict, and accepted in advance - see the freeze document. It will not be
+#: relaxed after seeing results.
+TRANSFER_COMPARISONS_PER_FAMILY: int = 24
+
+
+class TransferError(ValueError):
+    """Raised when a cross-project pair violates the frozen Phase 9 design."""
+
+
+def transfer_pairs(datasets: tuple[str, ...] = CROSS_PROJECT_DATASETS
+                   ) -> tuple[tuple[str, str], ...]:
+    """The 20 ordered source -> target pairs, excluding self-transfer.
+
+    A -> A is not a transfer; the within-project arm is supplied by the
+    existing Phase 7 out-of-fold artefacts and is the reference, not a pair.
+    """
+    return tuple((source, target)
+                 for source in datasets for target in datasets
+                 if source != target)
+
+
+def validate_transfer(source: str, target: str, policy: str,
+                      target_policy: str | None = None) -> tuple[str, str]:
+    """Reject any transfer outside the frozen Phase 9 design.
+
+    Enforces the three things that make a transfer result interpretable: both
+    datasets are primary datasets, the pair is not a self-transfer, and source
+    and target share a duplicate policy (Decision 1).
+    """
+    for name, role in ((source, "source"), (target, "target")):
+        if name not in CROSS_PROJECT_DATASETS:
+            raise TransferError(
+                f"{role} {name!r} is not a primary dataset. The frozen set is "
+                f"{CROSS_PROJECT_DATASETS}; Decision 3 excludes the D'' variants."
+            )
+    if source == target:
+        raise TransferError(
+            f"{source!r} -> {target!r} is a self-transfer, which Decision 13 "
+            "excludes. The within-project arm comes from the Phase 7 "
+            "out-of-fold artefacts."
+        )
+    assert_policies_match(policy, target_policy if target_policy is not None
+                          else policy)
+    return source, target
+
+
+def transfer_family(target: str, policy: str) -> str:
+    """The Holm family a transfer contrast belongs to: target x policy."""
+    validate_policy(policy)
+    if target not in CROSS_PROJECT_DATASETS:
+        raise TransferError(f"unknown target dataset {target!r}")
+    return f"{target}|{policy}"

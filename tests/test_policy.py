@@ -55,7 +55,7 @@ FREEZE_PATH = PROJECT_ROOT / FREEZE_DOCUMENT
 # ---------------------------------------------------------------------------
 # The freeze itself
 # ---------------------------------------------------------------------------
-def test_exactly_twelve_decisions_are_frozen() -> None:
+def test_exactly_thirteen_decisions_are_frozen() -> None:
     """Seven from Phase 3, then one or two per phase: 5, 6, 7 and 8.
 
     The count is pinned so that a decision cannot be added without the
@@ -63,10 +63,11 @@ def test_exactly_twelve_decisions_are_frozen() -> None:
     freeze register and given a rationale, which the tests below check. Having
     to edit this line is the point, not an inconvenience.
     """
-    assert len(DECISIONS) == 12
-    assert [d.number for d in DECISIONS] == list(range(1, 13))
+    assert len(DECISIONS) == 13
+    assert [d.number for d in DECISIONS] == list(range(1, 14))
     assert DECISIONS[10].title == "Hyperparameter tuning"
     assert DECISIONS[11].title == "Feature selection"
+    assert DECISIONS[12].title == "Cross-project evaluation"
 
 
 def test_decisions_one_to_seven_are_unchanged_by_later_phases() -> None:
