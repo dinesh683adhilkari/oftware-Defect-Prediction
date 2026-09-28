@@ -99,6 +99,11 @@ FS_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_feature_selection"
 #: Phase 7 or Phase 8 artefact even by accident.
 CROSS_PROJECT_OOF_DIR: Path = EXPERIMENTS_DIR / "oof_cross_project"
 
+#: Phase 10 (Decision 14) writes raw SHAP artefacts here. A fifth directory,
+#: disjoint from the four out-of-fold directories above. Phase 10 stores
+#: attributions, never predictions and never a fitted model.
+EXPLAINABILITY_DIR: Path = EXPERIMENTS_DIR / "explainability"
+
 
 @dataclass
 class ExperimentRecord:

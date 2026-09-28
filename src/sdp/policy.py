@@ -601,6 +601,112 @@ DECISIONS: tuple[Decision, ...] = (
             "phase3_methodology_freeze.md Decisions 1 and 3"
         ),
     ),
+    Decision(
+        number=14,
+        title="Explainability",
+        decision=(
+            "Phase 10 explains exactly 60 cells: 5 datasets x 2 duplicate "
+            "policies x 6 confirmatory models, with balancing=none and "
+            "all_21_features. HGB+SMOTE remains exploratory and is excluded. "
+            "For each cell ONE deployable model is fitted - inner 5-fold "
+            "cross-validation over the TRAINING PARTITION ONLY using the "
+            "frozen Phase 7 search spaces (00f3574d994d40ea), selection by "
+            "highest mean inner-fold average precision under the frozen "
+            "earliest-candidate tie-break, then a single refit on the "
+            "complete training partition - and that one model is explained. "
+            "The five Phase 7 outer-fold models, library-default models and "
+            "the eventual Phase 11 final model are all excluded. Explanations "
+            "are TRAIN-FITTED and TRAIN-EXPLAINED: SHAP values are computed "
+            "on observations from the same training partition the model was "
+            "fitted on, and no validation, out-of-fold or sealed-test "
+            "observation is explained. This is an in-sample description of "
+            "what the fitted model uses; it is NOT an unbiased estimate of "
+            "generalisation and is not reported as one. The explained sample "
+            "is class-stratified min(n_train, 500) at seed 42, and the SAME "
+            "row indices serve all six models within a cell; the background "
+            "sample is 100 class-stratified training observations at seed 42. "
+            "The explainer mapping is frozen and empirically verified: "
+            "TreeExplainer for random_forest, hist_gradient_boosting, "
+            "gradient_boosting and xgboost; LinearExplainer for "
+            "logistic_regression; PermutationExplainer for svm, which both "
+            "exact explainers reject. SHAP is applied to the fitted ESTIMATOR "
+            "with the pipeline prefix applied to the data beforehand, never "
+            "to the pipeline object. Per-class output is reduced by taking "
+            "the positive-class slice, and every final matrix is validated as "
+            "(n_explained, 21). Global importance per cell is mean |SHAP| per "
+            "feature, its within-cell normalisation summing to 1, the signed "
+            "mean SHAP, and the within-cell rank - one row per (dataset, "
+            "duplicate_policy, model, feature), 1260 rows. Raw SHAP "
+            "magnitudes are never pooled or averaged across models or "
+            "datasets. Beeswarm visualisations are produced systematically "
+            "for ALL SIX confirmatory models under a deterministic filename "
+            "convention fixed before any result exists. Raw per-cell SHAP is "
+            "persisted as 60 .npz artefacts under experiments/explainability/. "
+            "The seed is 42 throughout. No Phase 10 result evaluates the "
+            "sealed test set, and Phase 10 emits no performance metric."
+        ),
+        rationale=(
+            "RQ4 asks which software metrics are most influential in "
+            "predicting defects - a question about metrics, not about one "
+            "model - so all six confirmatory models are explained; answering "
+            "from a subset would confound the metric question with an "
+            "arbitrary model choice. No fitted model is persisted anywhere in "
+            "the project, so Phase 10 must refit. The single deployable model "
+            "per cell is chosen because it is the only configuration the "
+            "study carries forward, it introduces no new selection stage, and "
+            "it reuses the tested Phase 9 fit_source_model architecture "
+            "unchanged. The Phase 7 outer-fold models are excluded because "
+            "there are five per cell, Decision 11 forbids collapsing them, "
+            "and explaining all five would quintuple cost for a stability "
+            "measure RQ4 does not ask for. Train-explained observations are "
+            "used because SHAP describes the fitted model's internal "
+            "behaviour rather than its generalisation; an out-of-fold variant "
+            "would require exactly the outer-fold models this decision "
+            "excludes. The 500-row cap is uniform across models so that "
+            "within-cell comparisons rest on identical observations, and is "
+            "necessary because the SVM has no exact explainer and cannot be "
+            "explained exhaustively at any reasonable cost. The SVM is "
+            "explained through decision_function because the configured SVC "
+            "provides no predict_proba, so its attributions are on the margin "
+            "scale - a further reason magnitudes are not pooled across models."
+        ),
+        forbidden=(
+            "using Phase 10 explainability output as a criterion for Phase 11 "
+            "model selection",
+            "using SHAP results to select a model, change hyperparameters, "
+            "change the feature configuration, introduce balancing, change "
+            "duplicate-policy definitions, or amend the Phase 11 selection "
+            "rule",
+            "choosing a model because its SHAP results appear more "
+            "interpretable or more scientifically plausible",
+            "selecting an illustrative beeswarm model after seeing results",
+            "reading X_test or y_test, calling evaluate_on_test, or "
+            "explaining any non-training observation",
+            "fitting a Phase 10 model on, or computing SHAP from, any test "
+            "observation",
+            "substituting an explainer for a model family without amending "
+            "this decision",
+            "passing an sklearn pipeline directly to an explainer in place of "
+            "the fitted estimator",
+            "pooling or averaging raw SHAP magnitudes across models or "
+            "datasets, or producing an overall feature ranking from them",
+            "introducing feature selection or SMOTE into a confirmatory "
+            "explainability cell",
+            "explaining the Phase 7 outer-fold models, library-default "
+            "models, or a Phase 11 final model",
+            "changing the 500-row rule, the background size, or the seed "
+            "without explicit approval",
+            "reporting in-sample SHAP as evidence of generalisation",
+            "emitting any performance metric, average precision, or "
+            "model-quality ranking from Phase 10",
+        ),
+        evidence=(
+            "phase10_methodology_freeze.md; phase9_cross_project_analysis.md "
+            "section 1; phase8_feature_selection.md section 19; "
+            "phase7_tuning_analysis.md sections 2 and 7; research_report.md "
+            "section 4 (RQ4) and section 13"
+        ),
+    ),
 )
 
 DECISIONS_BY_NUMBER: dict[int, Decision] = {d.number: d for d in DECISIONS}
@@ -1253,3 +1359,160 @@ def transfer_family(target: str, policy: str) -> str:
     if target not in CROSS_PROJECT_DATASETS:
         raise TransferError(f"unknown target dataset {target!r}")
     return f"{target}|{policy}"
+
+
+# ---------------------------------------------------------------------------
+# Decision 14, operationalised
+# ---------------------------------------------------------------------------
+#: Derived, never retyped: Phase 10 explains exactly the confirmatory set that
+#: Phases 8 and 9 carried, over the five primary datasets. Deriving these means
+#: the three phases cannot drift apart.
+PHASE10_DATASETS: tuple[str, ...] = CROSS_PROJECT_DATASETS
+PHASE10_MODELS: tuple[str, ...] = PHASE8_MODELS
+PHASE10_BALANCING: str = BALANCING_NONE
+PHASE10_FEATURE_CONFIG: str = FEATURE_CONFIG_ALL_21
+
+#: Explanations are computed on the TRAINING partition of the same split the
+#: model was fitted on. There is no out-of-fold, validation or test variant.
+EXPLAIN_PARTITION: str = "train"
+
+#: Explained sample: class-stratified min(n_train, 500) at seed 42. The cap
+#: exists because the SVM has no exact explainer; it is uniform across models
+#: so that within-cell comparisons rest on identical observations.
+EXPLAIN_SAMPLE_MAX: int = 500
+EXPLAIN_SAMPLE_RULE: str = "class_stratified_min_n_train_500"
+
+#: Background (reference) sample for the explainers that need one.
+EXPLAIN_BACKGROUND_SIZE: int = 100
+EXPLAIN_BACKGROUND_RULE: str = "class_stratified_training_only"
+
+#: Frozen and empirically verified against the fitted estimators. The SVM entry
+#: is not a preference: TreeExplainer and LinearExplainer both raise
+#: InvalidModelError on the configured SVC, so a model-agnostic explainer is
+#: the only option. An explainer is never substituted silently.
+SHAP_EXPLAINER_MAPPING: dict[str, str] = {
+    "random_forest": "TreeExplainer",
+    "hist_gradient_boosting": "TreeExplainer",
+    "gradient_boosting": "TreeExplainer",
+    "xgboost": "TreeExplainer",
+    "logistic_regression": "LinearExplainer",
+    "svm": "PermutationExplainer",
+}
+
+#: Where a per-class SHAP result must be sliced. random_forest verifiably
+#: returns (n, 21, 2); the other tree models return (n, 21).
+SHAP_POSITIVE_CLASS_INDEX: int = 1
+
+#: B1, closed 2026-09-28: beeswarms are produced for every confirmatory model,
+#: so no model can be designated illustrative after results are seen.
+BEESWARM_POLICY: str = "all_six_confirmatory_models"
+
+EXPLAINABILITY_CELLS: int = 60
+EXPLAINABILITY_IMPORTANCE_ROWS: int = 1260
+EXPLAINABILITY_ARTEFACTS: int = 60
+
+#: Verified environment the explainer mapping was established against.
+SHAP_VERSION_VERIFIED: str = "0.52.0"
+
+#: Recorded limitation of the frozen background design, accepted rather than
+#: designed around: PC1 prevalence is 6.99-7.34%, so a 100-row stratified
+#: background holds only 7 positives on both tracks.
+EXPLAIN_BACKGROUND_KNOWN_LIMITATION: str = (
+    "PC1 yields a minimum of 7 positive observations in the 100-row "
+    "class-stratified background sample on both duplicate-policy tracks. "
+    "Accepted as a limitation of the frozen background design."
+)
+
+#: The model-selection firewall, verbatim, so the prose and the code carry the
+#: same words. Deliberately NOT phrased as a structural impossibility: it
+#: constrains the protocol, not a reader's judgement.
+MODEL_SELECTION_FIREWALL: str = (
+    "Phase 10 explainability outputs are descriptive and must not be used as "
+    "a criterion for Phase 11 model selection. Phase 11 selection criteria "
+    "remain independently frozen. SHAP results must not be used to select a "
+    "model, change hyperparameters, change the feature configuration, "
+    "introduce balancing, change duplicate-policy definitions, or amend the "
+    "Phase 11 selection rule."
+)
+
+MODEL_SELECTION_FIREWALL_SCOPE: str = (
+    "The protocol and tests enforce this boundary where technically possible "
+    "- Phase 10 emits no average precision, no performance metric and no "
+    "model quality ranking, and tests assert this. The boundary is "
+    "nevertheless a methodological prohibition on how results are used, not a "
+    "guarantee that a reader cannot be influenced by them."
+)
+
+#: Field-name fragments that must never appear in a Phase 10 output schema.
+#: Phase 10 must not become a hidden model-selection channel.
+FORBIDDEN_PHASE10_METRIC_FIELDS: tuple[str, ...] = (
+    "average_precision", "roc_auc", "f1", "mcc", "precision", "recall",
+    "specificity", "accuracy", "balanced_accuracy", "ap_lift",
+    "model_quality", "model_rank",
+)
+
+
+class ExplainabilityError(ValueError):
+    """Raised when a Phase 10 request violates the frozen Decision 14 design."""
+
+
+def validate_explainer(model: str) -> str:
+    """The frozen explainer for one model, or a refusal.
+
+    Refusing loudly is the point. An unknown model silently falling back to a
+    model-agnostic explainer would change the methodology without changing the
+    freeze document, and the SVM attributions would then look like the tree
+    models without anyone noticing the scale difference.
+    """
+    if model not in SHAP_EXPLAINER_MAPPING:
+        raise ExplainabilityError(
+            f"{model!r} has no frozen explainer. Decision 14 covers exactly "
+            f"{sorted(SHAP_EXPLAINER_MAPPING)}; adding a model requires "
+            f"updating {FREEZE_DOCUMENT} and sdp.policy, not an argument."
+        )
+    if model not in PHASE10_MODELS:
+        raise ExplainabilityError(
+            f"{model!r} is not a Phase 10 confirmatory model."
+        )
+    return SHAP_EXPLAINER_MAPPING[model]
+
+
+def explain_sample_size(n_train: int) -> int:
+    """How many training rows a cell explains: min(n_train, 500)."""
+    if n_train <= 0:
+        raise ExplainabilityError(f"n_train must be positive, got {n_train}")
+    return min(int(n_train), EXPLAIN_SAMPLE_MAX)
+
+
+def phase10_design_fingerprint() -> str:
+    """SHA-256 of everything Decision 14 freezes.
+
+    Stored in the run manifest. A grid resumed after someone changed the
+    sample cap, the background size, the explainer mapping or the model set
+    would otherwise mix two methodologies in one results table in silence.
+    """
+    import hashlib
+    import json
+
+    payload = {
+        "decision": 14,
+        "datasets": list(PHASE10_DATASETS),
+        "duplicate_policies": list(DUPLICATE_POLICIES),
+        "models": list(PHASE10_MODELS),
+        "feature_config": PHASE10_FEATURE_CONFIG,
+        "balancing": PHASE10_BALANCING,
+        "features": list(CANONICAL_FEATURES),
+        "explainer_mapping": dict(sorted(SHAP_EXPLAINER_MAPPING.items())),
+        "positive_class_index": SHAP_POSITIVE_CLASS_INDEX,
+        "explain_partition": EXPLAIN_PARTITION,
+        "explain_sample_rule": EXPLAIN_SAMPLE_RULE,
+        "explain_sample_max": EXPLAIN_SAMPLE_MAX,
+        "background_rule": EXPLAIN_BACKGROUND_RULE,
+        "background_size": EXPLAIN_BACKGROUND_SIZE,
+        "beeswarm_policy": BEESWARM_POLICY,
+        "seed": 42,
+        "phase7_search_space_sha256_prefix": "00f3574d994d40ea",
+        "shap_version": SHAP_VERSION_VERIFIED,
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()

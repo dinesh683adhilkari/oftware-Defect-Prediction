@@ -282,6 +282,7 @@ This freeze is not immutable, but it is not silently changeable either. To amend
 | 2026-09-22 | **Decision 11** - hyperparameter tuning | Phase 7 | Addition, not an amendment. Decisions 1-10 untouched. |
 | 2026-09-23 | **Decision 12** - feature selection | Phase 8 | Addition, not an amendment. Decisions 1-11 untouched. |
 | 2026-09-27 | **Decision 13** - cross-project evaluation | Phase 9 | Addition, not an amendment. Decisions 1-12 untouched. |
+| 2026-09-28 | **Decision 14** - explainability | Phase 10 | Addition, not an amendment. Decisions 1-13 untouched. |
 
 ---
 
@@ -658,3 +659,103 @@ evaluation.
 SHAP, final model selection, test evaluation". Decision 13 lifts **only
 cross-project validation**, **only** for Phase 9, under the protocol above.
 Every other item remains forbidden.
+
+
+---
+
+## Decision added for Phase 10
+
+Approved on 2026-09-28, before any Phase 10 experiment was run. It is an
+**addition**: Decisions 1-13 are unchanged. The full record is in
+[`phase10_methodology_freeze.md`](phase10_methodology_freeze.md).
+
+### Decision 14 - Explainability
+
+**Decision.** Phase 10 explains exactly **60 cells**: 5 datasets x 2 duplicate
+policies x 6 confirmatory models, with `balancing=none` and
+`all_21_features`. HGB+SMOTE remains exploratory and is excluded.
+
+**D1 - the fitted model.** For each cell, **one deployable model**: inner
+5-fold cross-validation over the **training partition only** using the frozen
+Phase 7 search spaces (`00f3574d994d40ea`), selection by highest mean
+inner-fold average precision under the frozen earliest-candidate tie-break,
+then a **single refit on the complete training partition**. The five Phase 7
+outer-fold models, library-default models and the eventual Phase 11 final model
+are all excluded. No fitted model is persisted.
+
+**D2 - the explained observations.** **Train-fitted and train-explained.** SHAP
+values are computed on observations from the same training partition the model
+was fitted on. No out-of-fold SHAP, no validation SHAP, no sealed-test SHAP.
+This is an in-sample description of what the fitted model uses; **it is not an
+unbiased estimate of generalisation and is not reported as one.**
+
+**D3 - sampling.** Explained sample: **class-stratified min(n_train, 500)** at
+seed 42, with the **same row indices for all six models within a cell** so that
+within-cell comparisons rest on identical observations. Background: **100
+class-stratified training observations** at seed 42. Neither may contain a test
+observation. The cap binds in 6 of the 10 dataset x policy cells; the other
+four explain every training row.
+
+**D4 - raw artefacts.** One compressed `.npz` per cell under
+`experiments/explainability/`, **60 in total**, each holding `shap_values`,
+`row_index`, `feature_names` and `X_explained` plus provenance. No fitted model
+object is stored.
+
+**Explainer mapping** (frozen, empirically verified against the fitted
+estimators): **TreeExplainer** for `random_forest`, `hist_gradient_boosting`,
+`gradient_boosting` and `xgboost`; **LinearExplainer** for
+`logistic_regression`; **PermutationExplainer** for `svm`, which both exact
+explainers reject with `InvalidModelError`. An explainer is never substituted
+silently - a configured explainer that fails raises `ExplainabilityError`.
+`random_forest` verifiably returns per-class `(n, 21, 2)` output, from which
+the positive-class slice is taken; every final matrix is validated as
+`(n_explained, 21)`, finite, in canonical feature order.
+
+**Beeswarm policy.** Beeswarm visualisations are produced **systematically for
+all six confirmatory models**, twelve figures under the deterministic
+convention `phase10_beeswarm_<model>__<duplicate_policy>.png`, fixed before any
+result existed. No model is designated illustrative. Each dataset panel carries
+its **own free x-axis**, because raw SHAP magnitudes are not comparable across
+datasets.
+
+**Comparability.** Raw SHAP magnitudes are **never** pooled or averaged across
+models or datasets, and no overall feature ranking is produced from them. The
+six models sit on different output scales, the SVM is explained through
+`decision_function` and its attributions are signed margins, and prevalence
+ranges from 6.99% to 28.00%. Cross-cell comparison uses **normalised
+importance**, **within-cell rank**, **signed direction** and **rank
+concordance** only.
+
+### Model-selection firewall
+
+> "Phase 10 explainability outputs are descriptive and must not be used as a
+> criterion for Phase 11 model selection. Phase 11 selection criteria remain
+> independently frozen. SHAP results must not be used to select a model, change
+> hyperparameters, change the feature configuration, introduce balancing,
+> change duplicate-policy definitions, or amend the Phase 11 selection rule."
+
+> "The protocol and tests enforce this boundary where technically possible -
+> Phase 10 emits no average precision, no performance metric and no model
+> quality ranking, and tests assert this. The boundary is nevertheless a
+> methodological prohibition on how results are used, not a guarantee that a
+> reader cannot be influenced by them."
+
+### Sealed-test firewall
+
+Phase 10 must satisfy all nine: no module references the test feature matrix,
+the test label vector, or the sealed-test evaluation helper; every explained
+row index is below `n_train`; explanation data derives only from the training
+partition; no test prediction is produced; no test performance metric is
+produced; no test observation appears in a SHAP artefact; and provenance
+records `test_evaluated = False`. These hold regardless of the fact that
+`DatasetSplit` materialises the test partition for accounting purposes.
+
+**What Decision 14 lifts.** Decisions 10-13 forbid "SHAP", "explainability
+analysis" and "final model selection". Decision 14 lifts **only
+explainability**, **only** for Phase 10, under the protocol above. Final model
+selection and the sealed-test evaluation remain forbidden and belong to
+Phase 11.
+
+**Phase order, frozen.** Phase 9 cross-project evaluation; **Phase 10
+explainability**; Phase 11 final model selection and the single sealed-test
+evaluation.
