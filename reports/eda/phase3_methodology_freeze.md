@@ -283,6 +283,7 @@ This freeze is not immutable, but it is not silently changeable either. To amend
 | 2026-09-23 | **Decision 12** - feature selection | Phase 8 | Addition, not an amendment. Decisions 1-11 untouched. |
 | 2026-09-27 | **Decision 13** - cross-project evaluation | Phase 9 | Addition, not an amendment. Decisions 1-12 untouched. |
 | 2026-09-28 | **Decision 14** - explainability | Phase 10 | Addition, not an amendment. Decisions 1-13 untouched. |
+| 2026-09-29 | **Decision 15** - global final model selection | Phase 11 | Addition, not an amendment. Decisions 1-14 untouched. |
 
 ---
 
@@ -759,3 +760,97 @@ Phase 11.
 **Phase order, frozen.** Phase 9 cross-project evaluation; **Phase 10
 explainability**; Phase 11 final model selection and the single sealed-test
 evaluation.
+
+
+---
+
+## Decision added for Phase 11
+
+Approved on 2026-09-29, before any sealed test partition was read. It is an
+**addition**: Decisions 1-14 are unchanged.
+
+### Decision 15 - Global final model selection and final evaluation
+
+**Selection.** Phase 11 selects **one global model family** across the five
+projects. The confirmatory universe is exactly `gradient_boosting`,
+`hist_gradient_boosting`, `logistic_regression`, `random_forest`, `svm` and
+`xgboost`, with `balancing=none`, `all_21_features` and
+`duplicate_policy=primary_all_rows`. The HGB+SMOTE exploratory arm, the MI
+feature-selection configurations, the D'' datasets and default-only models are
+excluded, and no family is added.
+
+**The selection statistic is POOLED out-of-fold average precision.** For each
+family the nested-CV out-of-fold predictions of all five training partitions
+are concatenated - every training observation contributing exactly one
+prediction, **12,103** in total - and one average precision is computed. The
+five dataset-specific out-of-fold AP values are reported **descriptively** and
+are **never averaged** to make the selection: averaging APs measured at
+prevalences from 6.99% to 28.00% would weight a 300-row project equally with an
+8,708-row one and mix quantities on incomparable baselines.
+
+**Tie rule.** Exact numerical ties break to the earlier family in the canonical
+order above. No secondary metric is introduced. A difference in the fifteenth
+decimal is a difference, not a tie - inventing a tolerance would be inventing a
+second rule.
+
+**Excluded evidence.** ROC-AUC, MCC, F1, accuracy, precision, recall, any
+thresholded metric, Phase 8 feature-selection results, Phase 9 transfer
+performance, Phase 10 SHAP output, Phase 4 rankings and Phase 7
+tuned-versus-default deltas may none of them inform the selection.
+
+**Sensitivity track.** `sensitivity_exact_dedup` may be reported descriptively
+but **cannot determine the primary selection**.
+
+**What "one global family" means.** One selection event, made once across all
+five projects. It does **not** mean one pooled training table: Decisions 1 and
+3 treat the five projects as different populations, so concatenating them would
+create a sixth population the study never characterised. The selected family is
+fitted **separately** to each dataset's complete training partition, with that
+dataset's own final hyperparameters chosen by inner 5-fold CV on that training
+partition alone. The five configurations may legitimately differ.
+
+**Final threshold.** Decision 8 applies: **MCC maximisation** primary, with
+`f1_max`, `budget_top10` and `budget_top20` reported. The threshold is fitted
+from **training data only** - from the selected configuration's inner
+out-of-fold scores over the complete training partition - immediately before
+evaluation. Accuracy is never a criterion, and thresholded metrics never select
+a model.
+
+**Sealed test.** Only after selection, final fitting and final thresholding is
+any test partition read: **one final evaluation event per dataset, five in
+total**, for the single globally selected family. Test results are terminal and
+feed nothing.
+
+### Reconciling "exactly one test evaluation"
+
+Phases 4-10 state that "the protocol permits exactly one test evaluation, for
+the selected model". That wording was written when a single final model was
+envisaged. Under Decision 15 the selected **family** is fitted per dataset, so
+the accurate statement is:
+
+> **one global model-family selection event, and five dataset-specific final
+> sealed-test evaluation events - one per dataset, for that one family.**
+
+This is a clarification of scope, not a relaxation: no dataset's test partition
+is read more than once, and no family other than the selected one reaches any
+test partition. Every existing `test_evaluated` assertion in the test suite is
+scoped to a particular phase's own artefacts and none asserts a repository-wide
+count, so **no existing test required modification.**
+
+### Ordering firewall
+
+The implementation enforces the order rather than documenting it. Sealed-test
+evaluation is reached only through a `SealedTestGate`, which
+`open_sealed_test_gate()` refuses to construct unless a family has been
+selected and **every** dataset has both a fitted final model of that family and
+a finite fitted threshold. `evaluate_on_sealed_test()` takes the gate as its
+first positional argument, so no call site reaches test data without those
+prerequisites. This constrains the code path; it is not a claim that a person
+cannot load a split by hand.
+
+**Selection cost.** Decision 15 prescribes nested CV under the frozen Phase 7
+procedure. Phase 7 already executed exactly that procedure for these six
+families on `primary_all_rows`, and persisted an out-of-fold prediction for
+every training observation, so those artefacts are reused and verified by
+SHA-256 - the same pattern Phase 8 used. Recomputing would cost about 8,400
+fits and, the seed and procedure being frozen, must produce identical numbers.

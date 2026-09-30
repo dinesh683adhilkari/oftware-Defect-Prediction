@@ -107,9 +107,16 @@ def cheap_cell(cm1_split):
 # Policy
 # ---------------------------------------------------------------------------
 def test_decision_14_is_frozen():
-    assert len(DECISIONS) == 14
+    """Decision 14 stays where it is as later phases append their own.
+
+    This pins Decision 14's position and content, not the total number of
+    decisions - Phase 11 added Decision 15, and a global count assertion here
+    would make every future phase look like a Phase 10 regression. The total
+    is pinned once, in tests/test_policy.py, where changing it is deliberate.
+    """
     assert DECISIONS[13].number == 14
     assert DECISIONS[13].title == "Explainability"
+    assert len(DECISIONS) >= 14
 
 
 def test_phase10_scope_is_derived_not_retyped():

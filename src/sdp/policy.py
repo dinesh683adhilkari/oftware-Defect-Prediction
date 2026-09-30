@@ -707,6 +707,107 @@ DECISIONS: tuple[Decision, ...] = (
             "section 4 (RQ4) and section 13"
         ),
     ),
+    Decision(
+        number=15,
+        title="Global final model selection and final evaluation",
+        decision=(
+            "Phase 11 selects ONE GLOBAL MODEL FAMILY across the five "
+            "projects and then evaluates it, once per dataset, on the sealed "
+            "test partitions. The confirmatory selection universe is exactly "
+            "the six models gradient_boosting, hist_gradient_boosting, "
+            "logistic_regression, random_forest, svm and xgboost, with "
+            "balancing=none, all_21_features and duplicate_policy="
+            "primary_all_rows. The HGB+SMOTE exploratory arm, the "
+            "MI feature-selection configurations, the D'' datasets and "
+            "default-only models are all excluded, and no model family is "
+            "added. The selection statistic is the POOLED out-of-fold average "
+            "precision: for each family the nested-CV out-of-fold predictions "
+            "of all five training partitions are concatenated, every training "
+            "observation contributing exactly one prediction, and one average "
+            "precision is computed over the 12,103 pooled observations. The "
+            "five dataset-specific out-of-fold AP values are reported "
+            "DESCRIPTIVELY and are NOT averaged to make the selection. Exact "
+            "numerical ties break to the earlier family in the canonical "
+            "order listed above; no secondary metric is introduced for "
+            "tie-breaking. The sensitivity_exact_dedup track may be reported "
+            "descriptively but CANNOT determine the primary selection. "
+            "Selection consumes nested cross-validation under the frozen "
+            "Phase 7 procedure and search spaces (00f3574d994d40ea): outer "
+            "5-fold at random_state 42, inner 5-fold at random_state 43, "
+            "highest mean inner-fold AP, earliest-candidate tie-break. ONE "
+            "GLOBAL FAMILY does not mean one pooled training table: after the "
+            "family is selected it is fitted SEPARATELY to each dataset's "
+            "complete training partition, with that dataset's own final "
+            "hyperparameters selected by inner 5-fold CV on that training "
+            "partition alone, so the five configurations may legitimately "
+            "differ. The final decision threshold follows Decision 8 - MCC "
+            "maximisation primary, with f1_max, budget_top10 and budget_top20 "
+            "reported - and is fitted from TRAINING data only, from the "
+            "selected configuration's inner out-of-fold scores over the "
+            "complete training partition, immediately before evaluation. "
+            "Accuracy is never a threshold criterion and thresholded metrics "
+            "never select a model. Only then is the sealed test partition "
+            "read: ONE final evaluation event per dataset, five in total, for "
+            "the single globally selected family. Test results are terminal - "
+            "they never feed back into selection, tuning, thresholding, "
+            "preprocessing or the feature set."
+        ),
+        rationale=(
+            "Every earlier phase deliberately deferred selection, so a rule "
+            "had to be frozen before any test partition was opened. Pooled "
+            "out-of-fold AP is the selection statistic rather than the mean "
+            "of five dataset APs because averaging APs computed at different "
+            "prevalences weights a 300-row project equally with an 8,708-row "
+            "one and mixes quantities on incomparable scales; pooling makes "
+            "every training observation count once, which is the same "
+            "observation-level footing every paired contrast in Phases 6-9 "
+            "used. AP remains the criterion because Decision 8 froze it as "
+            "the threshold-free selection metric and because the alternatives "
+            "the tie rule excludes - ROC-AUC, MCC, F1, accuracy, threshold "
+            "metrics, SHAP importance, Phase 9 transfer, Phase 8 "
+            "feature-selection evidence - would each import a different "
+            "question into the selection. One family fitted per dataset, "
+            "rather than one pooled model, follows from Decisions 1 and 3: "
+            "the five projects are different populations with prevalences "
+            "from 6.99% to 28.00%, and concatenating them would create a "
+            "sixth population this study never characterised. The primary "
+            "track is primary_all_rows because Decision 1 made it primary; "
+            "allowing the sensitivity track to decide would let a defensible "
+            "robustness check silently become the selection."
+        ),
+        forbidden=(
+            "selecting on ROC-AUC, MCC, F1, accuracy, precision, recall, or "
+            "any thresholded metric",
+            "selecting on Phase 8 feature-selection results, Phase 9 transfer "
+            "performance, or Phase 10 SHAP output",
+            "selecting on Phase 4 rankings or Phase 7 tuned-versus-default "
+            "deltas",
+            "averaging the five dataset AP values to choose the global family",
+            "letting the sensitivity_exact_dedup track determine the primary "
+            "selection",
+            "introducing a secondary metric to break a tie",
+            "concatenating the five datasets into one training table",
+            "forcing one hyperparameter configuration across all five datasets",
+            "adding a model family, reintroducing SMOTE or MI feature "
+            "selection, or changing the 21-feature set",
+            "changing seeds, fold counts, search spaces, preprocessing or "
+            "duplicate-policy definitions",
+            "reading the sealed test partition before the global family is "
+            "selected, the final hyperparameters are chosen and the final "
+            "threshold is fitted",
+            "using test labels, scores, predictions, prevalence or metrics in "
+            "any selection, tuning or threshold decision",
+            "evaluating more than one model family on the sealed test set",
+            "evaluating a dataset's sealed test partition more than once",
+            "retuning, refitting, recalibrating or altering anything after "
+            "test results are seen",
+        ),
+        evidence=(
+            "phase11_final_model_selection.md; phase3_methodology_freeze.md "
+            "Decisions 1, 3 and 8; phase7_tuning_analysis.md sections 2 and "
+            "4; phase9_cross_project_analysis.md section 8"
+        ),
+    ),
 )
 
 DECISIONS_BY_NUMBER: dict[int, Decision] = {d.number: d for d in DECISIONS}
@@ -1513,6 +1614,145 @@ def phase10_design_fingerprint() -> str:
         "seed": 42,
         "phase7_search_space_sha256_prefix": "00f3574d994d40ea",
         "shap_version": SHAP_VERSION_VERIFIED,
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Decision 15, operationalised
+# ---------------------------------------------------------------------------
+#: The five projects, derived so Phases 9-11 cannot drift apart.
+PHASE11_DATASETS: tuple[str, ...] = CROSS_PROJECT_DATASETS
+
+#: The confirmatory selection universe, in the CANONICAL ORDER that breaks an
+#: exact numerical tie. The order is alphabetical, which is arbitrary but
+#: stated in advance - that is what makes it a rule rather than a preference.
+GLOBAL_SELECTION_ORDER: tuple[str, ...] = (
+    "gradient_boosting",
+    "hist_gradient_boosting",
+    "logistic_regression",
+    "random_forest",
+    "svm",
+    "xgboost",
+)
+
+#: The primary track. Decision 1 made primary_all_rows primary; the
+#: sensitivity track may be reported but must never decide the selection.
+PHASE11_DUPLICATE_POLICY: str = DUPLICATE_POLICY_PRIMARY
+PHASE11_SENSITIVITY_POLICY: str = DUPLICATE_POLICY_SENSITIVITY
+PHASE11_BALANCING: str = BALANCING_NONE
+PHASE11_FEATURE_CONFIG: str = FEATURE_CONFIG_ALL_21
+
+#: The selection statistic. Pooled, not averaged: averaging five APs computed
+#: at prevalences from 6.99% to 28.00% would weight a 300-row project equally
+#: with an 8,708-row one.
+GLOBAL_SELECTION_METRIC: str = "pooled_oof_average_precision"
+GLOBAL_SELECTION_UNIT: str = "global_model_family"
+
+#: Total training observations pooled across the five primary-track partitions.
+#: Pinned so that a silently changed split is caught rather than absorbed.
+GLOBAL_SELECTION_POOLED_ROWS: int = 12103
+
+#: Nested CV, unchanged from Decision 11.
+PHASE11_OUTER_SPLITS: int = 5
+PHASE11_INNER_SPLITS: int = 5
+PHASE11_INNER_RANDOM_STATE: int = 43
+PHASE11_HYPERPARAMETER_SELECTION: str = "frozen_phase7_inner_cv"
+
+#: Decision 8, applied at the end: MCC maximisation is primary, the other
+#: three are reported operating points. Accuracy is never a criterion.
+PHASE11_THRESHOLD_PRIMARY: str = THRESHOLD_MCC_MAX
+PHASE11_THRESHOLD_REPORTED: tuple[str, ...] = (
+    THRESHOLD_MCC_MAX, THRESHOLD_F1_MAX, THRESHOLD_BUDGET_10,
+    THRESHOLD_BUDGET_20,
+)
+
+#: One selection event; five evaluation events. Recorded explicitly because
+#: earlier documents say "exactly one test evaluation, for the selected
+#: model", which was written when a single final model was envisaged. Under
+#: Decision 15 the selected FAMILY is fitted per dataset, so the honest
+#: reading is one evaluation per dataset for that one family.
+PHASE11_TEST_EVALUATION_POLICY: str = "final_only"
+PHASE11_SELECTION_EVENTS: int = 1
+PHASE11_TEST_EVALUATION_EVENTS: int = 5
+
+#: Evidence a selection may NOT consume. Enumerated so the prohibition is
+#: checkable rather than merely stated.
+FORBIDDEN_SELECTION_EVIDENCE: tuple[str, ...] = (
+    "roc_auc", "mcc", "f1", "accuracy", "precision", "recall", "specificity",
+    "threshold", "shap", "transfer", "feature_selection", "test_",
+)
+
+
+class FinalSelectionError(ValueError):
+    """Raised when a Phase 11 request violates the frozen Decision 15 design."""
+
+
+class SealedTestError(RuntimeError):
+    """Raised when the sealed test partition is reached out of order."""
+
+
+def validate_selection_candidate(model: str) -> str:
+    """Reject any model outside the frozen confirmatory selection universe."""
+    if model not in GLOBAL_SELECTION_ORDER:
+        raise FinalSelectionError(
+            f"{model!r} is not in the Decision 15 selection universe "
+            f"{GLOBAL_SELECTION_ORDER}. Adding a family requires updating "
+            f"{FREEZE_DOCUMENT} and sdp.policy, not an argument."
+        )
+    return model
+
+
+def break_selection_tie(candidates: list[str]) -> str:
+    """The earlier family in canonical order wins an exact tie.
+
+    Stated in advance so that a tie is resolved by a rule rather than by
+    whichever row a sort happened to place first.
+    """
+    if not candidates:
+        raise FinalSelectionError("no candidates to break a tie between")
+    for model in GLOBAL_SELECTION_ORDER:
+        if model in candidates:
+            return model
+    raise FinalSelectionError(
+        f"none of {candidates} is in the selection universe")
+
+
+def decision15_design_fingerprint() -> str:
+    """SHA-256 of everything Decision 15 freezes.
+
+    Distinct from the Phase 10 fingerprint and not reused. Stored in the
+    Phase 11 manifest so that a run resumed under an edited selection rule,
+    universe or metric fails loudly instead of mixing two protocols.
+    """
+    import hashlib
+    import json
+
+    payload = {
+        "decision": 15,
+        "phase": 11,
+        "datasets": list(PHASE11_DATASETS),
+        "models": list(GLOBAL_SELECTION_ORDER),
+        "duplicate_policy": PHASE11_DUPLICATE_POLICY,
+        "feature_config": PHASE11_FEATURE_CONFIG,
+        "balancing": PHASE11_BALANCING,
+        "features": list(CANONICAL_FEATURES),
+        "selection_metric": GLOBAL_SELECTION_METRIC,
+        "selection_unit": GLOBAL_SELECTION_UNIT,
+        "pooled_rows": GLOBAL_SELECTION_POOLED_ROWS,
+        "hyperparameter_selection": PHASE11_HYPERPARAMETER_SELECTION,
+        "outer_cv": PHASE11_OUTER_SPLITS,
+        "inner_cv": PHASE11_INNER_SPLITS,
+        "inner_random_state": PHASE11_INNER_RANDOM_STATE,
+        "threshold_primary": PHASE11_THRESHOLD_PRIMARY,
+        "threshold_reported": list(PHASE11_THRESHOLD_REPORTED),
+        "test_evaluation": PHASE11_TEST_EVALUATION_POLICY,
+        "selection_events": PHASE11_SELECTION_EVENTS,
+        "test_evaluation_events": PHASE11_TEST_EVALUATION_EVENTS,
+        "tie_rule": "earliest_in_canonical_order",
+        "seed": 42,
+        "phase7_search_space_sha256_prefix": "00f3574d994d40ea",
     }
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()

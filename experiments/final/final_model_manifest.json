@@ -1,0 +1,179 @@
+{
+  "phase": 11,
+  "decision": 15,
+  "seed": 42,
+  "datasets": [
+    "CM1",
+    "JM1",
+    "KC1",
+    "KC2",
+    "PC1"
+  ],
+  "models": [
+    "gradient_boosting",
+    "hist_gradient_boosting",
+    "logistic_regression",
+    "random_forest",
+    "svm",
+    "xgboost"
+  ],
+  "duplicate_policy": "primary_all_rows",
+  "feature_config": "all_21_features",
+  "balancing": "none",
+  "selection_metric": "pooled_oof_average_precision",
+  "selection_unit": "global_model_family",
+  "hyperparameter_selection": "frozen_phase7_inner_cv",
+  "outer_cv": 5,
+  "inner_cv": 5,
+  "inner_random_state": 43,
+  "threshold_primary": "mcc_max",
+  "test_evaluation": "final_only",
+  "selection_events": 1,
+  "test_evaluation_events": 5,
+  "decision15_design_sha256": "18e2c9e4557b0c4873bb858d1a0f78d0a03307cce73c459a918e2780a72a529b",
+  "phase7_search_space_sha256": "00f3574d994d40eaa08457a72b793c53203c27ce48a61c497cbe19db5370d567",
+  "selected_model_family": "random_forest",
+  "selection_evidence": {
+    "selected_model": "random_forest",
+    "pooled_oof_average_precision": 0.4556325336340516,
+    "n_tied_candidates": 1,
+    "tied_candidates": "random_forest",
+    "tie_rule": "earliest_in_canonical_order",
+    "selection_metric": "pooled_oof_average_precision",
+    "selection_unit": "global_model_family"
+  },
+  "consumed_artefacts": {
+    "CM1|gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\CM1__primary_all_rows__gradient_boosting.csv",
+      "sha256": "6908ea22be52c888ccfe29743a2062cab0d1800ebc002e3e5e6116932f26771b"
+    },
+    "CM1|hist_gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\CM1__primary_all_rows__hist_gradient_boosting.csv",
+      "sha256": "1bb63722669a25c7263a3f948196b2710abe1c312cb906828f79e9702a8d93a6"
+    },
+    "CM1|logistic_regression": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\CM1__primary_all_rows__logistic_regression.csv",
+      "sha256": "a55e5f79c8c133712a102f38ce211d90126e83a95b235923a5ee7cec3d2d101b"
+    },
+    "CM1|random_forest": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\CM1__primary_all_rows__random_forest.csv",
+      "sha256": "4ebea4450cd227f2e4f27dd83d4caa3cecba558a088c8650fba8762db089541c"
+    },
+    "CM1|svm": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\CM1__primary_all_rows__svm.csv",
+      "sha256": "174ddb5be91ec8377b3a35310c1efbbd74e1afeedd2eb1b2eea8d0be7625e747"
+    },
+    "CM1|xgboost": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\CM1__primary_all_rows__xgboost.csv",
+      "sha256": "8696bdcb1a30a024bab9039322d4763a653a663ecfa232c28e0979354147acae"
+    },
+    "JM1|gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\JM1__primary_all_rows__gradient_boosting.csv",
+      "sha256": "fefe07c9149c88ab35d8d4141ad3d6a7522b46713a9b3d9936755084b80ecc95"
+    },
+    "JM1|hist_gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\JM1__primary_all_rows__hist_gradient_boosting.csv",
+      "sha256": "4b8f5e389a31e33e222714a7d23ef01b795aef9437f0b70258ca272465c1e037"
+    },
+    "JM1|logistic_regression": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\JM1__primary_all_rows__logistic_regression.csv",
+      "sha256": "80a1f53b5a8f34d5dcf9704a982bb2db8ef675bf023670284e77fcce5f406822"
+    },
+    "JM1|random_forest": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\JM1__primary_all_rows__random_forest.csv",
+      "sha256": "c6ac3cf059fa4e2bd2c20ead405c31ef99435750e25d3871cb43dd7a1dfeae08"
+    },
+    "JM1|svm": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\JM1__primary_all_rows__svm.csv",
+      "sha256": "0425a18600df08b721861a6479ef170f30db45be72f74fed456396405f75b368"
+    },
+    "JM1|xgboost": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\JM1__primary_all_rows__xgboost.csv",
+      "sha256": "18dbe3157830cf0273c46e04cfa55099ab777036430f5167c5ab0fe20f7461da"
+    },
+    "KC1|gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC1__primary_all_rows__gradient_boosting.csv",
+      "sha256": "87ec1ba9d8341af62fe211d14ec36a0f6ee74d5cbed74e9c5a90b8cc4066855e"
+    },
+    "KC1|hist_gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC1__primary_all_rows__hist_gradient_boosting.csv",
+      "sha256": "49bb9126420f2e8289a334ac504e473473d8124b41e9e5a59872df00b1109daa"
+    },
+    "KC1|logistic_regression": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC1__primary_all_rows__logistic_regression.csv",
+      "sha256": "3aa4bc3c42a0772b094135f86716c15017b8e6fcf7e7d1986552c6dac7acd60f"
+    },
+    "KC1|random_forest": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC1__primary_all_rows__random_forest.csv",
+      "sha256": "d9af0dd169c9a809a9e455b257df74868a8b1d7d7c6dc0bdb12187e7dba011df"
+    },
+    "KC1|svm": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC1__primary_all_rows__svm.csv",
+      "sha256": "fb59b52093fac01e8f7b39627479ef916071011fbe1fb675473464607b32b255"
+    },
+    "KC1|xgboost": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC1__primary_all_rows__xgboost.csv",
+      "sha256": "c9705f7b14a5e8e13af1a3155a082d07e808dde2ad898fbfaab37260322faa42"
+    },
+    "KC2|gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC2__primary_all_rows__gradient_boosting.csv",
+      "sha256": "9668beb8acd680e669e93d172417001ca6ead36218a8a90b85d45fd28ff980a6"
+    },
+    "KC2|hist_gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC2__primary_all_rows__hist_gradient_boosting.csv",
+      "sha256": "080e068e1078fcbf82cd1e59e74c7f29a7e77d0a243dbd84415844a1356695be"
+    },
+    "KC2|logistic_regression": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC2__primary_all_rows__logistic_regression.csv",
+      "sha256": "ba54f7f805089d33ade94197f079e235a67e1cd31dfd9f8acea8dbec98a97959"
+    },
+    "KC2|random_forest": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC2__primary_all_rows__random_forest.csv",
+      "sha256": "624b506279a6a955a0599b4fc32a96d9116abebcbfae7c624d8a5eeda6604fd3"
+    },
+    "KC2|svm": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC2__primary_all_rows__svm.csv",
+      "sha256": "976d4c4694566b120c8fac39f8c579e9a94242aaaa67e67685d84071bc26d398"
+    },
+    "KC2|xgboost": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\KC2__primary_all_rows__xgboost.csv",
+      "sha256": "3adb1274efd0421ca5b8db13ca6b158a49c51ff7ce93cef1c9da7ae859f9968a"
+    },
+    "PC1|gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\PC1__primary_all_rows__gradient_boosting.csv",
+      "sha256": "d99d60d9ad7286aa04165920e53782170f4a82bcf78341ec248966ef36953d15"
+    },
+    "PC1|hist_gradient_boosting": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\PC1__primary_all_rows__hist_gradient_boosting.csv",
+      "sha256": "024367cd0499e7338c46a9aa9d3a4642b65e1eb7f2b86f8c5caa2c57fdf9a572"
+    },
+    "PC1|logistic_regression": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\PC1__primary_all_rows__logistic_regression.csv",
+      "sha256": "027be00ffac1f16b773c34de851580d0b72880c62f049b9ce603daf90c2e848f"
+    },
+    "PC1|random_forest": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\PC1__primary_all_rows__random_forest.csv",
+      "sha256": "689fa7a549ae8c2311936471d2ff0e9f0a10c8b9f9b6ab094c50c5da3a6f870d"
+    },
+    "PC1|svm": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\PC1__primary_all_rows__svm.csv",
+      "sha256": "236fc7728f189a0eed15d95bc1ff47be39a128edcd6c51e135f146e154fa86ce"
+    },
+    "PC1|xgboost": {
+      "path": "C:\\Users\\User\\OneDrive\\Desktop\\New ai and ml project\\experiments\\oof_tuned\\PC1__primary_all_rows__xgboost.csv",
+      "sha256": "3ced7d3802aae69e520709493da8d5c54f2f1a26d01c22b83fe8741efb17f9f4"
+    }
+  },
+  "pooled_observations": 12103,
+  "software": {
+    "python": "3.12.13",
+    "scikit_learn": "1.9.0"
+  },
+  "row_counts": {
+    "selection": 6,
+    "hyperparameters": 5,
+    "thresholds": 5,
+    "test_results": 5
+  },
+  "updated_utc": "2026-09-30T09:09:14Z"
+}
