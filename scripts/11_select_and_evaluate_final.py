@@ -110,6 +110,26 @@ THRESHOLDS_CSV = FINAL_DIR / "final_thresholds.csv"
 TEST_RESULTS_CSV = FINAL_DIR / "final_test_results.csv"
 MODEL_MANIFEST = FINAL_DIR / "final_model_manifest.json"
 MANIFEST = RESULTS_DIR / "phase11_manifest.json"
+
+#: Basenames of the artefacts the overwrite check guards, derived from the
+#: constants above so the two lists cannot drift apart.
+FINAL_ARTEFACT_NAMES: tuple[str, ...] = tuple(
+    p.name for p in (SELECTION_CSV, HYPERPARAMS_CSV, THRESHOLDS_CSV,
+                     TEST_RESULTS_CSV, MODEL_MANIFEST))
+
+
+def final_artefact_paths(directory=None) -> tuple:
+    """The guarded artefacts, resolved against the CURRENT ``FINAL_DIR``.
+
+    The constants above are ``Path`` objects built once at import time, so
+    rebinding ``FINAL_DIR`` afterwards leaves them pointing at the directory
+    that was current when the module loaded. Resolving here, at call time, is
+    what makes the overwrite check answer a question about the directory
+    actually in use rather than the one that happened to be configured at
+    import.
+    """
+    base = FINAL_DIR if directory is None else directory
+    return tuple(base / name for name in FINAL_ARTEFACT_NAMES)
 PROTECTED = (OOF_DIR, TUNED_OOF_DIR, FS_OOF_DIR, CROSS_PROJECT_OOF_DIR)
 
 
@@ -199,9 +219,7 @@ def preflight() -> int:
           PHASE11_THRESHOLD_PRIMARY == "mcc_max"
           and "accuracy" not in PHASE11_THRESHOLD_REPORTED)
 
-    existing = [p.name for p in (SELECTION_CSV, HYPERPARAMS_CSV,
-                                 THRESHOLDS_CSV, TEST_RESULTS_CSV,
-                                 MODEL_MANIFEST) if p.is_file()]
+    existing = [p.name for p in final_artefact_paths() if p.is_file()]
     check("no existing final artefact would be silently overwritten",
           not existing, str(existing) if existing else "output directory clean")
 

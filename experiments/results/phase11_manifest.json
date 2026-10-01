@@ -29,7 +29,7 @@
   "threshold_primary": "mcc_max",
   "test_evaluation": "final_only",
   "selection_events": 1,
-  "test_evaluation_events": 5,
+  "test_evaluation_events": 0,
   "decision15_design_sha256": "18e2c9e4557b0c4873bb858d1a0f78d0a03307cce73c459a918e2780a72a529b",
   "phase7_search_space_sha256": "00f3574d994d40eaa08457a72b793c53203c27ce48a61c497cbe19db5370d567",
   "selected_model_family": "random_forest",
@@ -173,7 +173,7 @@
     "selection": 6,
     "hyperparameters": 5,
     "thresholds": 5,
-    "test_results": 5
+    "test_results": 0
   },
-  "updated_utc": "2026-09-30T09:09:14Z"
+  "updated_utc": "2026-09-30T17:40:05Z"
 }
