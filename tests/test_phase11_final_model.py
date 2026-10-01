@@ -461,3 +461,175 @@ def test_earlier_phase_artefacts_are_intact():
     assert len(sorted(FS_OOF_DIR.glob("*.csv"))) == 120
     assert len(sorted(CROSS_PROJECT_OOF_DIR.glob("*.csv"))) == 240
     assert len(sorted(EXPLAINABILITY_DIR.glob("*.npz"))) == 60
+
+
+# ---------------------------------------------------------------------------
+# Overwrite safety on the WRITE path, not only in preflight
+# ---------------------------------------------------------------------------
+class _Args:
+    """Stand-in for the argparse namespace the runner builds."""
+
+    def __init__(self, **flags):
+        self.all = self.select = self.finalise = self.evaluate = False
+        self.preflight = self.recompute_selection = False
+        for key, value in flags.items():
+            setattr(self, key, value)
+
+
+def test_stage_resolution_accounts_for_selection_always_running(runner):
+    """main() runs selection before any later stage, so the guard must too."""
+    assert runner.stages_to_run(_Args(select=True)) == ("select",)
+    assert runner.stages_to_run(_Args(finalise=True)) == ("select", "finalise")
+    assert runner.stages_to_run(_Args(evaluate=True)) == (
+        "select", "finalise", "evaluate")
+    assert runner.stages_to_run(_Args(all=True)) == (
+        "select", "finalise", "evaluate")
+
+
+def test_the_five_canonical_names_are_derived_not_retyped(runner):
+    assert runner.FINAL_ARTEFACT_NAMES == (
+        "global_selection_results.csv", "final_hyperparameters.csv",
+        "final_thresholds.csv", "final_test_results.csv",
+        "final_model_manifest.json")
+
+
+def test_a_fresh_directory_permits_every_stage(runner, tmp_path, monkeypatch):
+    """The guard must not block a genuinely clean run."""
+    fresh = tmp_path / "final"
+    monkeypatch.setattr(runner, "FINAL_DIR", fresh)
+    monkeypatch.setattr(runner, "TABLES_DIR", tmp_path / "tables")
+    monkeypatch.setattr(runner, "MANIFEST", tmp_path / "phase11_manifest.json")
+    for flags in ({"select": True}, {"finalise": True}, {"evaluate": True},
+                  {"all": True}):
+        stages = runner.stages_to_run(_Args(**flags))
+        runner.assert_outputs_absent(stages)          # must not raise
+    assert not fresh.exists()
+
+
+@pytest.mark.parametrize("flags,culprit", [
+    ({"select": True}, "global_selection_results.csv"),
+    ({"finalise": True}, "final_hyperparameters.csv"),
+    ({"evaluate": True}, "final_test_results.csv"),
+    ({"all": True}, "final_thresholds.csv"),
+])
+def test_an_existing_artefact_causes_refusal(runner, tmp_path, monkeypatch,
+                                             flags, culprit):
+    fresh = tmp_path / "final"
+    fresh.mkdir()
+    monkeypatch.setattr(runner, "FINAL_DIR", fresh)
+    monkeypatch.setattr(runner, "TABLES_DIR", tmp_path / "tables")
+    monkeypatch.setattr(runner, "MANIFEST", tmp_path / "phase11_manifest.json")
+    (fresh / culprit).write_text("pre-existing research artefact")
+
+    stages = runner.stages_to_run(_Args(**flags))
+    with pytest.raises(SystemExit, match="refusing to run"):
+        runner.assert_outputs_absent(stages)
+
+
+def test_refusal_names_the_offending_files_and_offers_no_force(runner,
+                                                               tmp_path,
+                                                               monkeypatch):
+    fresh = tmp_path / "final"
+    fresh.mkdir()
+    monkeypatch.setattr(runner, "FINAL_DIR", fresh)
+    monkeypatch.setattr(runner, "TABLES_DIR", tmp_path / "tables")
+    monkeypatch.setattr(runner, "MANIFEST", tmp_path / "phase11_manifest.json")
+    (fresh / "final_test_results.csv").write_text("sealed-test results")
+
+    with pytest.raises(SystemExit) as raised:
+        runner.assert_outputs_absent(("select", "finalise", "evaluate"))
+    message = str(raised.value)
+    assert "final_test_results.csv" in message
+    assert "no --force" in message
+    assert not hasattr(runner, "FORCE")      # no automatic override exists
+
+
+def test_a_fitted_model_artifact_alone_blocks_finalise(runner, tmp_path,
+                                                       monkeypatch):
+    """Model filenames embed the family, so the directory itself is guarded."""
+    fresh = tmp_path / "final"
+    (fresh / "models").mkdir(parents=True)
+    monkeypatch.setattr(runner, "FINAL_DIR", fresh)
+    monkeypatch.setattr(runner, "TABLES_DIR", tmp_path / "tables")
+    monkeypatch.setattr(runner, "MANIFEST", tmp_path / "phase11_manifest.json")
+    (fresh / "models" / "CM1__random_forest__final.joblib").write_bytes(b"x")
+
+    runner.assert_outputs_absent(("select",))        # selection writes no model
+    with pytest.raises(SystemExit, match="refusing to run"):
+        runner.assert_outputs_absent(("select", "finalise"))
+
+
+def test_a_mirrored_reports_table_also_blocks(runner, tmp_path, monkeypatch):
+    """The reports/tables copies are outputs too, not incidental duplicates."""
+    fresh, tables = tmp_path / "final", tmp_path / "tables"
+    fresh.mkdir()
+    tables.mkdir()
+    monkeypatch.setattr(runner, "FINAL_DIR", fresh)
+    monkeypatch.setattr(runner, "TABLES_DIR", tables)
+    monkeypatch.setattr(runner, "MANIFEST", tmp_path / "phase11_manifest.json")
+    (tables / "phase11_global_selection.csv").write_text("mirrored table")
+
+    with pytest.raises(SystemExit, match="refusing to run"):
+        runner.assert_outputs_absent(("select",))
+
+
+def test_the_guard_follows_a_monkeypatched_final_dir(runner, tmp_path,
+                                                     monkeypatch):
+    """The real repository is full; a patched directory must still be seen."""
+    monkeypatch.setattr(runner, "TABLES_DIR", tmp_path / "tables")
+    monkeypatch.setattr(runner, "MANIFEST", tmp_path / "phase11_manifest.json")
+
+    monkeypatch.setattr(runner, "FINAL_DIR", tmp_path / "empty")
+    runner.assert_outputs_absent(("select", "finalise", "evaluate"))
+
+    full = tmp_path / "full"
+    full.mkdir()
+    (full / "final_model_manifest.json").write_text("{}")
+    monkeypatch.setattr(runner, "FINAL_DIR", full)
+    with pytest.raises(SystemExit):
+        runner.assert_outputs_absent(("select",))
+
+
+def test_refusal_modifies_nothing(runner, tmp_path, monkeypatch):
+    """A blocked run must leave every existing artefact byte-identical."""
+    import hashlib
+
+    fresh = tmp_path / "final"
+    fresh.mkdir()
+    monkeypatch.setattr(runner, "FINAL_DIR", fresh)
+    monkeypatch.setattr(runner, "TABLES_DIR", tmp_path / "tables")
+    monkeypatch.setattr(runner, "MANIFEST", tmp_path / "phase11_manifest.json")
+    for name in runner.FINAL_ARTEFACT_NAMES:
+        (fresh / name).write_text(f"original {name}")
+    before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in sorted(fresh.iterdir())}
+
+    with pytest.raises(SystemExit):
+        runner.assert_outputs_absent(("select", "finalise", "evaluate"))
+
+    after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in sorted(fresh.iterdir())}
+    assert before == after
+    assert len(after) == 5
+
+
+def test_the_real_repository_is_protected_from_every_stage(runner):
+    """The completed Phase 11 result must refuse every re-run entry point.
+
+    Reads the real FINAL_DIR deliberately - this is the condition that
+    actually matters - but only asks whether files exist. Nothing is written.
+    """
+    if not runner.SELECTION_CSV.is_file():
+        pytest.skip("Phase 11 has not been run in this repository")
+    for flags in ({"select": True}, {"finalise": True}, {"evaluate": True},
+                  {"all": True}):
+        stages = runner.stages_to_run(_Args(**flags))
+        with pytest.raises(SystemExit, match="refusing to run"):
+            runner.assert_outputs_absent(stages)
+
+
+def test_preflight_behaviour_is_unchanged(runner, tmp_path, monkeypatch):
+    """The guard is additional; preflight still reports the same condition."""
+    monkeypatch.setattr(runner, "FINAL_DIR", tmp_path / "final")
+    assert runner.preflight() == 0
+    assert not (tmp_path / "final").exists()

@@ -111,25 +111,106 @@ TEST_RESULTS_CSV = FINAL_DIR / "final_test_results.csv"
 MODEL_MANIFEST = FINAL_DIR / "final_model_manifest.json"
 MANIFEST = RESULTS_DIR / "phase11_manifest.json"
 
-#: Basenames of the artefacts the overwrite check guards, derived from the
-#: constants above so the two lists cannot drift apart.
+STAGE_SELECT, STAGE_FINALISE, STAGE_EVALUATE = "select", "finalise", "evaluate"
+
+#: What each stage writes, as BASENAMES only. Directories are resolved at call
+#: time, which is what lets a monkeypatched FINAL_DIR be respected and what
+#: keeps the five filenames written down exactly once.
+_STAGE_OUTPUTS: dict[str, dict[str, object]] = {
+    STAGE_SELECT: {
+        "final": ("global_selection_results.csv",),
+        "tables": ("phase11_global_selection.csv",
+                   "phase11_dataset_oof_summary.csv"),
+    },
+    STAGE_FINALISE: {
+        "final": ("final_hyperparameters.csv", "final_thresholds.csv"),
+        "tables": ("phase11_final_hyperparameters.csv",
+                   "phase11_final_thresholds.csv"),
+        "models": True,
+    },
+    STAGE_EVALUATE: {
+        "final": ("final_test_results.csv",),
+        "tables": ("phase11_final_test_results.csv",),
+    },
+}
+
+#: Rewritten by whichever stage ends an invocation, so every stage guards them.
+_MANIFEST_NAMES: tuple[str, ...] = ("final_model_manifest.json",)
+
+#: The five canonical artefacts preflight reports on, derived from the table
+#: above so the two views cannot drift apart.
 FINAL_ARTEFACT_NAMES: tuple[str, ...] = tuple(
-    p.name for p in (SELECTION_CSV, HYPERPARAMS_CSV, THRESHOLDS_CSV,
-                     TEST_RESULTS_CSV, MODEL_MANIFEST))
+    name
+    for stage in (STAGE_SELECT, STAGE_FINALISE, STAGE_EVALUATE)
+    for name in _STAGE_OUTPUTS[stage]["final"]
+) + _MANIFEST_NAMES
 
 
 def final_artefact_paths(directory=None) -> tuple:
-    """The guarded artefacts, resolved against the CURRENT ``FINAL_DIR``.
+    """The five canonical artefacts, against the CURRENT ``FINAL_DIR``.
 
-    The constants above are ``Path`` objects built once at import time, so
-    rebinding ``FINAL_DIR`` afterwards leaves them pointing at the directory
-    that was current when the module loaded. Resolving here, at call time, is
-    what makes the overwrite check answer a question about the directory
-    actually in use rather than the one that happened to be configured at
-    import.
+    The module constants above are ``Path`` objects built once at import time,
+    so rebinding ``FINAL_DIR`` afterwards leaves them pointing at the directory
+    current when the module loaded. Resolving here, at call time, is what makes
+    the check answer a question about the directory actually in use.
     """
     base = FINAL_DIR if directory is None else directory
     return tuple(base / name for name in FINAL_ARTEFACT_NAMES)
+
+
+def stages_to_run(args) -> tuple[str, ...]:
+    """Which stages an invocation will actually execute.
+
+    `main` runs selection unconditionally before any later stage, so
+    `--finalise` rewrites the selection outputs too and `--evaluate` rewrites
+    everything. The guard has to know that, or it would protect less than the
+    run touches.
+    """
+    if args.all or args.evaluate:
+        return (STAGE_SELECT, STAGE_FINALISE, STAGE_EVALUATE)
+    if args.finalise:
+        return (STAGE_SELECT, STAGE_FINALISE)
+    return (STAGE_SELECT,)
+
+
+def stage_output_paths(stages, directory=None) -> tuple:
+    """Every path the given stages would write, resolved at call time."""
+    base = FINAL_DIR if directory is None else directory
+    paths: list = []
+    for stage in stages:
+        spec = _STAGE_OUTPUTS[stage]
+        paths.extend(base / name for name in spec.get("final", ()))
+        paths.extend(TABLES_DIR / name for name in spec.get("tables", ()))
+        if spec.get("models"):
+            # Filenames embed the selected family, which is not known until
+            # selection has run, so the whole model directory is guarded.
+            paths.extend(sorted((base / "models").glob("*.joblib")))
+    paths.extend(base / name for name in _MANIFEST_NAMES)
+    paths.append(MANIFEST)
+    return tuple(paths)
+
+
+def assert_outputs_absent(stages, directory=None) -> None:
+    """Refuse to start a stage that would overwrite an existing artefact.
+
+    `preflight` reports the same condition, but `main` skips preflight whenever
+    a stage flag is given — so without this the guard protected only the one
+    invocation that was never going to write anything. Refusing here is what
+    makes a completed Phase 11 result safe from an accidental re-run.
+
+    There is deliberately no `--force`: the recovery is to move or delete the
+    artefacts by hand, which is a decision a person should make explicitly
+    about research outputs rather than one a flag makes for them.
+    """
+    existing = [p for p in stage_output_paths(stages, directory) if p.is_file()]
+    if existing:
+        listed = "\n  ".join(str(p) for p in existing)
+        raise SystemExit(
+            f"refusing to run {'+'.join(stages)}: {len(existing)} Phase 11 "
+            f"artefact(s) already exist and would be overwritten:\n  {listed}\n"
+            "Move or remove them deliberately if the stage is meant to be "
+            "re-run; there is no --force."
+        )
 PROTECTED = (OOF_DIR, TUNED_OOF_DIR, FS_OOF_DIR, CROSS_PROJECT_OOF_DIR)
 
 
@@ -400,6 +481,14 @@ def main() -> int:
     if args.preflight or not any([args.select, args.finalise, args.evaluate,
                                   args.all]):
         return preflight()
+
+    # The overwrite guard runs BEFORE anything is computed or written. main()
+    # skips preflight when a stage flag is given, so this is the only thing
+    # standing between a re-run and a completed Phase 11 result.
+    stages = stages_to_run(args)
+    assert_outputs_absent(stages)
+    LOGGER.info("Overwrite guard: %s may write; no existing artefact found.",
+                "+".join(stages))
 
     FINAL_DIR.mkdir(parents=True, exist_ok=True)
     protected_before = {d.name: sorted(p.name for p in d.glob("*.csv"))
