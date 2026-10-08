@@ -392,6 +392,9 @@ def figure_primary_vs_sensitivity(effects: pd.DataFrame) -> None:
     ax.axvline(0, color=viz.INK_SECONDARY, linewidth=0.9)
     ax.set_xlim(-limit, limit)
     ax.set_ylim(-limit, limit)
+  0.
+  
+  
     ax.set_xlabel("delta AP, primary track")
     ax.set_ylabel("delta AP, sensitivity track")
     ax.set_title("Does the tuning effect survive de-duplication?", pad=10)
