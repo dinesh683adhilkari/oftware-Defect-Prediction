@@ -6,6 +6,13 @@ Three endpoints at this stage:
     GET  /api/model-info      what was selected, how, and with what thresholds
     POST /api/predict-metrics score one module's 21 metrics
 
+plus the read-only reporting routes in `app.backend.research`, which publish the
+frozen Phase 10/11 results the front end displays:
+
+    GET  /api/final-results         Phase 11 held-out evaluation, as recorded
+    GET  /api/global-selection      the pooled OOF family comparison
+    GET  /api/explainability/{ds}   Phase 10 global SHAP importance
+
 Source-code metric extraction is not implemented yet; `app.backend.metrics`
 holds the place for it.
 
@@ -30,6 +37,7 @@ from fastapi.responses import JSONResponse
 
 from app.backend import config
 from app.backend.predictor import PredictionError, predict, warm_up
+from app.backend.research import router as research_router
 from app.backend.schemas import (
     DatasetInfo,
     HealthResponse,
@@ -69,6 +77,10 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+# Reporting routes live in their own module so that publishing a result can
+# never alter how a prediction is made.
+app.include_router(research_router)
 
 
 def _json_safe(value: Any) -> Any:

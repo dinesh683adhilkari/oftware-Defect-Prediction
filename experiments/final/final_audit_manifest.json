@@ -1,0 +1,108 @@
+{
+  "audit_type": "post_test_final_model_audit",
+  "created_utc": "2026-10-08T17:10:27.690037+00:00",
+  "project_status": "final_test_completed_modeling_pipeline_locked",
+  "experimental_protocol": {
+    "seed": 42,
+    "datasets": [
+      "CM1",
+      "JM1",
+      "KC1",
+      "KC2",
+      "PC1"
+    ],
+    "duplicate_policy": "primary_all_rows",
+    "feature_config": "all_21_features",
+    "balancing": "none",
+    "selected_model_family": "random_forest",
+    "selection_metric": "pooled_oof_average_precision",
+    "selection_unit": "global_model_family",
+    "outer_cv": 5,
+    "inner_cv": 5,
+    "hyperparameter_selection": "frozen_phase7_inner_cv",
+    "threshold_primary": "mcc_max",
+    "threshold_source": "training_inner_oof",
+    "test_evaluation": "final_only",
+    "test_evaluation_events": 5,
+    "test_partition_used_for_selection": false
+  },
+  "decision_15": {
+    "decision": 15,
+    "selected_model_family": "random_forest",
+    "pooled_oof_average_precision": 0.4556325336340516,
+    "n_tied_candidates": 1,
+    "tied_candidates": [
+      "random_forest"
+    ],
+    "decision15_design_sha256": "18e2c9e4557b0c4873bb858d1a0f78d0a03307cce73c459a918e2780a72a529b"
+  },
+  "final_test": {
+    "test_evaluation_events": 5,
+    "datasets_evaluated": [
+      "CM1",
+      "JM1",
+      "KC1",
+      "KC2",
+      "PC1"
+    ],
+    "gate_opened_utc": "2026-09-30T09:09:07Z",
+    "random_seed": 42
+  },
+  "model_artifact_verification": {
+    "CM1__random_forest__final.joblib": {
+      "expected_sha256": "ec91fc0c56e408d3362a5740c185be7bcb46953e9bbe466f19ef08dfd5275c8a",
+      "actual_sha256": "ec91fc0c56e408d3362a5740c185be7bcb46953e9bbe466f19ef08dfd5275c8a",
+      "match": true
+    },
+    "JM1__random_forest__final.joblib": {
+      "expected_sha256": "fd7687ea9246366b2b501c1cfaab5bf8cd64faceb9f5e0cddad2fab4bfba5dc3",
+      "actual_sha256": "fd7687ea9246366b2b501c1cfaab5bf8cd64faceb9f5e0cddad2fab4bfba5dc3",
+      "match": true
+    },
+    "KC1__random_forest__final.joblib": {
+      "expected_sha256": "dac7b3b2bfc4c30af69baed7ffa9b7d89f4989fdb07e535548714c07c33d3607",
+      "actual_sha256": "dac7b3b2bfc4c30af69baed7ffa9b7d89f4989fdb07e535548714c07c33d3607",
+      "match": true
+    },
+    "KC2__random_forest__final.joblib": {
+      "expected_sha256": "326a3404d0c1c96e1b4e2f8dd85e7159830b34ea4f8e7c156cb549de33d1e6e8",
+      "actual_sha256": "326a3404d0c1c96e1b4e2f8dd85e7159830b34ea4f8e7c156cb549de33d1e6e8",
+      "match": true
+    },
+    "PC1__random_forest__final.joblib": {
+      "expected_sha256": "290e9dc2eea8273cdf662ef7c58ce7efa483b2a03f79eecd50c035bfbfbf335b",
+      "actual_sha256": "290e9dc2eea8273cdf662ef7c58ce7efa483b2a03f79eecd50c035bfbfbf335b",
+      "match": true
+    }
+  },
+  "artifact_sha256": {
+    "experiments\\final\\final_test_results.csv": "1305c505f88ae8880e872364c4bd637503e9986e8767717e2878cbabc643d389",
+    "experiments\\final\\final_hyperparameters.csv": "c0f30894573a28a0245e721d4a8c5625b31b27fb2d5b9290348c4e7616c391fb",
+    "experiments\\final\\final_thresholds.csv": "cf8acec25ce8f9942c8421e7a22779c060f0e9a013cb19813abf305e094d999a",
+    "experiments\\final\\global_selection_results.csv": "084f0ffed7e678a30d186bb39a62b448c831ac9241b99d5e7949d83838fe7eaa",
+    "experiments\\final\\final_model_manifest.json": "b3499b06f24fad95940ebc0ab9ca05ccf24aea01c160060234a5281666270539",
+    "experiments\\final\\models\\CM1__random_forest__final.joblib": "ec91fc0c56e408d3362a5740c185be7bcb46953e9bbe466f19ef08dfd5275c8a",
+    "experiments\\final\\models\\JM1__random_forest__final.joblib": "fd7687ea9246366b2b501c1cfaab5bf8cd64faceb9f5e0cddad2fab4bfba5dc3",
+    "experiments\\final\\models\\KC1__random_forest__final.joblib": "dac7b3b2bfc4c30af69baed7ffa9b7d89f4989fdb07e535548714c07c33d3607",
+    "experiments\\final\\models\\KC2__random_forest__final.joblib": "326a3404d0c1c96e1b4e2f8dd85e7159830b34ea4f8e7c156cb549de33d1e6e8",
+    "experiments\\final\\models\\PC1__random_forest__final.joblib": "290e9dc2eea8273cdf662ef7c58ce7efa483b2a03f79eecd50c035bfbfbf335b"
+  },
+  "preserved_pre_test_manifest": {
+    "path": "experiments/final/final_model_manifest.json",
+    "status": "preserved_not_overwritten",
+    "note": "Original manifest predates final test evaluation and records test_evaluation_events=0. It is intentionally preserved as pre-test provenance."
+  },
+  "lock_status": {
+    "global_model_selection_locked": true,
+    "hyperparameters_locked": true,
+    "thresholds_locked": true,
+    "final_models_locked": true,
+    "final_test_results_locked": true,
+    "future_analysis_must_not_modify_models": true,
+    "future_analysis_must_not_use_test_results_for_model_selection": true
+  },
+  "software": {
+    "python": "3.12.13",
+    "scikit_learn": "1.9.0"
+  }
+}
